@@ -1,6 +1,8 @@
 import React, { useState, useRef } from "react";
 import {
   Activity,
+  Sun,
+  Moon,
   Radio,
   Globe2,
   ChartNoAxesCombined,
@@ -22,6 +24,35 @@ import data from "./archive.json";
 import { probability } from "./insights";
 import Lab from "./Lab";
 const flags = import.meta.glob("./*.png", { eager: true, import: "default" });
+function ThemeSwitch() {
+  const [night, setNight] = useState(
+    () => document.documentElement.dataset.theme === "night",
+  );
+  function toggle() {
+    const theme = night ? "day" : "night";
+    document.documentElement.dataset.theme = theme;
+    setNight(!night);
+    try {
+      localStorage.setItem("krikbuzz.theme", theme);
+    } catch {
+      // Private browsing may only support switching for this page.
+    }
+  }
+  return (
+    <button
+      className="theme-switch"
+      role="switch"
+      aria-label="Night mode"
+      aria-checked={night}
+      title={night ? "Switch to day mode" : "Switch to night mode"}
+      onClick={toggle}
+    >
+      <Sun aria-hidden="true" />
+      <Moon aria-hidden="true" />
+    </button>
+  );
+}
+
 const countries = {
   India: "in",
   "New Zealand": "nz",
@@ -270,14 +301,17 @@ export default function Dashboard({
               </button>
             ))}
           </nav>
-          <button
-            className="profile"
-            onClick={() => go("Account")}
-            aria-label="Account"
-          >
-            <UserRound />
-            {preview ? "Guest" : token ? "Account" : "Sign in"}
-          </button>
+          <div className="actions">
+            <ThemeSwitch />
+            <button
+              className="profile"
+              onClick={() => go("Account")}
+              aria-label="Account"
+            >
+              <UserRound />
+              <span>{preview ? "Guest" : token ? "Account" : "Sign in"}</span>
+            </button>
+          </div>
         </div>
       </header>
       <main className="bound">

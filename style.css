@@ -8,8 +8,9 @@ body {
   font:
     15px/1.45 system-ui,
     sans-serif;
+  --surface: white;
   --green: #007c60;
-  --muted: #66758a;
+  --muted: #586a80;
   --line: #e2e8ee;
 }
 button,
@@ -19,7 +20,7 @@ select {
   border-radius: 10px;
   border: 1px solid var(--line);
   padding: 11px 14px;
-  background: white;
+  background: var(--surface);
   color: inherit;
   min-width: 0;
 }
@@ -330,7 +331,7 @@ aside {
   min-width: 0;
 }
 .panel {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 17px;
   padding: 20px;
@@ -601,7 +602,8 @@ th:first-child {
     flex-direction: column;
     gap: 12px;
   }
-  .columns > *, .columns aside > * {
+  .columns > *,
+  .columns aside > * {
     width: 100%;
   }
   .columns aside {
@@ -646,5 +648,104 @@ th:first-child {
 @media (prefers-reduced-motion: reduce) {
   .burst {
     display: none;
+  }
+}
+
+.actions,
+.theme-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+header .theme-switch,
+header .theme-switch:hover {
+  border: 1px solid #45566b;
+  border-radius: 24px;
+  padding: 4px;
+  gap: 2px;
+  background: #061322;
+  color: #b8c9df;
+}
+.theme-switch svg {
+  padding: 7px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+.theme-switch[aria-checked="false"] svg:first-child {
+  background: #ffe29a;
+  color: #492d06;
+}
+.theme-switch[aria-checked="true"] svg:last-child {
+  background: #c3d0ff;
+  color: #192953;
+}
+header .theme-switch:is(:hover, :focus-visible) {
+  outline: 2px solid #bdfa62;
+  outline-offset: 2px;
+}
+@media (max-width: 520px), (min-width: 791px) and (max-width: 1100px) {
+  .profile span {
+    display: none;
+  }
+  .profile {
+    padding: 10px;
+  }
+  .actions {
+    gap: 6px;
+  }
+}
+:root[data-theme="night"] {
+  color-scheme: dark;
+  --deep: #081320;
+  --selected: #173e3c;
+}
+[data-theme="night"] body {
+  background: var(--deep);
+  color: #edf4fc;
+  --surface: #122236;
+  --muted: #acbdd2;
+  --line: #2a4058;
+  --green: #63e4bd;
+}
+[data-theme="night"] :is(input, select, .chip, .picks button) {
+  background: #0b192a;
+  color: #edf4fc;
+}
+[data-theme="night"] main button:hover:not(.plot button),
+[data-theme="night"] main nav button[aria-pressed="true"] {
+  background: var(--selected);
+  color: var(--green);
+}
+[data-theme="night"] .ball p {
+  color: #c1cfe0;
+}
+[data-theme="night"] .ball b:not(.m4, .m6, .mW) {
+  background: #283d55;
+  color: #e1ecfc;
+}
+[data-theme="night"] .plot [aria-pressed="true"] {
+  background: #bdfa62;
+}
+[data-theme="night"] .assistant {
+  background: linear-gradient(148deg, #292646, var(--surface) 75%);
+  border-color: #47456b;
+}
+[data-theme="night"] .assistant h3 svg {
+  color: #b9a7ff;
+}
+[data-theme="night"] :is(.compose button, .chatlink) {
+  background: #24465b;
+  color: white;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body,
+  .panel,
+  button,
+  .theme-switch svg {
+    transition:
+      background-color 0.18s ease,
+      color 0.18s ease,
+      border-color 0.18s ease;
   }
 }

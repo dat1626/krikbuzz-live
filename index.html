@@ -5,6 +5,17 @@
     Krikbuzz Live
   </title>
 
+  <script>
+    // Apply the saved palette before the first paint, even on a slow connection.
+    let preferred = matchMedia("(prefers-color-scheme: dark)").matches
+      ? "night"
+      : "day";
+    try {
+      const saved = localStorage.getItem("krikbuzz.theme");
+      if (saved === "day" || saved === "night") preferred = saved;
+    } catch {}
+    document.documentElement.dataset.theme = preferred;
+  </script>
   <div id="root"></div>
   <script type="module" src="/main.jsx"></script>
 </html>
