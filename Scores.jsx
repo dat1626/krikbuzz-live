@@ -340,7 +340,12 @@ export default function Scores({ selected }) {
         <p className="provider-status" role="status">
           {d.missing
             ? "CricketData key missing. Set CRICKET_API_KEY in .env and restart. Classics are ready."
-            : d.error || "CricketData · Scores may be delayed."}{" "}
+            : d.error ||
+              (d.connection === "connected"
+                ? "CricketData connected · " +
+                  d.rows.length +
+                  " international matches on this page. Scores may be delayed."
+                : "Connecting to CricketData…")}{" "}
           {d.at &&
             (d.error ? "Last saved " : "Updated ") +
               new Date(d.at).toLocaleTimeString()}
@@ -355,6 +360,11 @@ export default function Scores({ selected }) {
             </button>
           )}
           {d.error && <button onClick={d.retry}>Retry</button>}
+          {d.connection === "connected" && d.until && (
+            <small>
+              Next refresh after {new Date(d.until).toLocaleTimeString()}
+            </small>
+          )}
         </p>
       )}
       {classic && (

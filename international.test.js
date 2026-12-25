@@ -80,3 +80,17 @@ test("CricketData fixtures keep the status when scores are incomplete", async ()
   assert.equal(result.rows[0].format, "ODI");
   assert.equal((await provider("  ")("currentMatches")).missing, true);
 });
+test("CricketData reports quota and key errors without exposing credentials", async () => {
+  for (const [status, reason, expected] of [
+    [200, "Invalid API key: private", /rejected/],
+    [429, "private", /quota/],
+    [403, "private", /denied/],
+  ]) {
+    const get = provider("private", async () =>
+      Response.json({ status: "failure", reason }, { status }),
+    );
+    const data = await get("currentMatches");
+    assert.match(data.error, expected);
+    assert(!JSON.stringify(data).includes("private"));
+  }
+});

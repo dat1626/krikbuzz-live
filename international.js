@@ -84,6 +84,8 @@ export function provider(key, request = fetch) {
         error: "Daily request budget reached",
         rows: old?.rows || [],
       };
+    let failure =
+      "CricketData unavailable. Check connectivity or provider coverage.";
     const task = (async () => {
       try {
         const url = new URL("https://api.cricapi.com/v1/" + endpoint);
@@ -96,8 +98,23 @@ export function provider(key, request = fetch) {
           signal: AbortSignal.timeout(9000),
           redirect: "error",
         });
-        const j = await response.json();
-        if (!response.ok || j.status !== "success") throw Error();
+        const j = await response.json().catch(() => null);
+        if (!response.ok || j?.status !== "success") {
+          // Provider errors may echo the key. Only expose fixed descriptions.
+          const reason = String(j?.reason || "");
+          if (response.status === 429 || /quota|limit|credits/i.test(reason))
+            failure = "CricketData request limit reached. Check your quota.";
+          else if (
+            response.status === 401 ||
+            /invalid.*key|key.*invalid|key.*expired/i.test(reason)
+          )
+            failure =
+              "CricketData rejected the key. Check CRICKET_API_KEY and restart the server.";
+          else if (response.status === 403)
+            failure =
+              "CricketData denied access. Check your key and plan coverage.";
+          throw Error();
+        }
         const rows = id ? detail(endpoint, j.data) : listings(j.data);
         const at = Date.now();
         const value = {
@@ -121,7 +138,7 @@ export function provider(key, request = fetch) {
         const value = {
           ...old,
           rows: old?.rows || [],
-          error: "Feed unavailable. Check your API key, quota and coverage.",
+          error: failure,
           until: Date.now() + 120000,
         };
         cached.set(k, value);
@@ -249,7 +266,17 @@ export async function international(app, q, emit, send) {
       req.query.fixtures === "1" ? "matches" : "currentMatches",
       offset,
     );
-    res.json({ ...list, classics: classics.map(({ events, ...m }) => m) });
+    res.json({
+      ...list,
+      connection: list.missing
+        ? "missing"
+        : list.error
+          ? list.at
+            ? "stale"
+            : "error"
+          : "connected",
+      classics: classics.map(({ events, ...m }) => m),
+    });
   });
   app.get("/api/international/:id/:kind", async (req, res) => {
     const { id, kind } = req.params;
