@@ -1,5 +1,5 @@
 const { OPENROUTER_API_KEY: key, OPENROUTER_MODEL: model } = process.env;
-export async function choose(prompt, data, options) {
+export async function choose(prompt, data, options, limit = 25) {
   if (!key || !model) return null;
   try {
     const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
@@ -11,7 +11,7 @@ export async function choose(prompt, data, options) {
       },
       body: JSON.stringify({
         model,
-        max_tokens: 25,
+        max_tokens: limit,
         messages: [
           {
             role: "system",

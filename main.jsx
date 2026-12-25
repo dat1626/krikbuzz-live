@@ -1,3 +1,5 @@
+import Dashboard from "./Dashboard";
+import Lab from "./Lab.jsx";
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 function App() {
@@ -150,176 +152,12 @@ function Centre() {
   const latest = balls.at(-1),
     current = balls.find((b) => b.seq === past) || latest;
   if (!latest) return <p role="status">Connecting to the demo match…</p>;
-  const s = current.score,
-    live = latest.score;
   return (
-    <main>
-      <header>
-        <strong>◉ Krikbuzz Live</strong>
-        <small>{online ? "● Connected" : "Reconnecting…"}</small>
-        {token && (
-          <button
-            onClick={() => {
-              sessionStorage.clear();
-              location.reload();
-            }}
-          >
-            Sign out
-          </button>
-        )}
-      </header>
-      <section>
-        <small>
-          SIMULATED T20　/　INNINGS {s.innings}　/　{past ? "REPLAY" : "LIVE"}
-        </small>
-        <h2>
-          {s.team} <span>vs {s.team === "Pune" ? "Nagpur" : "Pune"}</span>
-        </h2>
-        <strong className="score">
-          {s.runs}/{s.wickets}
-        </strong>
-        　{s.display} overs　·　RR {s.rate}
-        {!!s.target && (
-          <p>
-            Target {s.target} · {Math.max(0, s.target - s.runs)} needed off{" "}
-            {120 - s.legal}
-          </p>
-        )}
-        <p>
-          {s.recent.map((m, i) => (
-            <b key={i} className={"m" + m}>
-              {m}
-            </b>
-          ))}
-        </p>
-        {s.players
-          .filter((p, i) => !p.out && (i === s.a || i === s.b))
-          .map((p) => (
-            <span key={p.name}>
-              {p.name} {p.r} ({p.b})　
-            </span>
-          ))}
-        <label>
-          Match timeline · #{current.seq}
-          <input
-            type="range"
-            min={balls[0].seq}
-            max={latest.seq}
-            value={current.seq}
-            onChange={(e) => P(+e.target.value)}
-          />
-        </label>
-        {past && <button onClick={() => P(null)}>Return live</button>}
-      </section>
-      <nav>
-        {["Feed", "Predict", "Ranks", "Chat", "Ask", "Account"].map((t) => (
-          <button
-            key={t}
-            aria-pressed={tab === t}
-            onClick={() => {
-              T(t);
-              M("");
-              P(null);
-            }}
-          >
-            {t}
-          </button>
-        ))}
-      </nav>
-      {tab === "Feed" ? (
-        <>
-          <small>
-            Runs per completed over　
-            {s.overs.join(" · ") || "First over in progress"}
-          </small>
-          {balls
-            .filter((b) => b.seq <= current.seq)
-            .slice(-25)
-            .reverse()
-            .map((b) => (
-              <article key={b.seq}>
-                <b className={"m" + b.mark}>{b.mark}</b>
-                {b.line?.text || b.batter + " facing"}
-                <small>
-                  {" "}
-                  #{b.seq} · {b.score.runs}/{b.score.wickets} ·{" "}
-                  {b.line?.source || "Pending"}
-                </small>
-              </article>
-            ))}
-        </>
-      ) : tab === "Ranks" ? (
-        board.length ? (
-          board.map((p, i) => (
-            <article key={i}>
-              {i + 1}. {p.name}　{p.points} pts
-            </article>
-          ))
-        ) : (
-          <p>No scored predictions yet.</p>
-        )
-      ) : !token ? (
-        <App />
-      ) : tab === "Account" ? (
-        <p>Signed in as a match participant.</p>
-      ) : tab === "Predict" ? (
-        <>
-          <h2>Live · Over {latest.over + 1}</h2>
-          {["0-5", "6-10", "11+"].map((bucket) => (
-            <button
-              key={bucket}
-              disabled={live.end || latest.over >= 20 || !online}
-              onClick={() =>
-                post("predictions", {
-                  innings: live.innings,
-                  over: latest.over + 1,
-                  bucket,
-                })
-              }
-            >
-              {bucket} runs
-            </button>
-          ))}
-        </>
-      ) : (
-        <>
-          <form
-            key={tab}
-            onSubmit={(e) => {
-              e.preventDefault();
-              post(tab.toLowerCase(), {
-                [tab === "Ask" ? "question" : "text"]:
-                  e.target.elements.body.value,
-              });
-              e.target.reset();
-            }}
-          >
-            <label>
-              {tab === "Ask" ? "Ask about the live innings" : "Message fans"}
-              <input
-                name="body"
-                required
-                maxLength="300"
-                placeholder={
-                  tab === "Ask" ? "Who is the top scorer?" : "Your message"
-                }
-              />
-            </label>
-            <button>Send</button>
-          </form>
-          {tab === "Chat" &&
-            chat
-              .slice()
-              .reverse()
-              .map((m) => (
-                <article key={m.id}>
-                  {m.name} · {m.text}
-                </article>
-              ))}
-        </>
-      )}
-      <output>{msg}</output>
-    </main>
+    <Dashboard
+      {...{ balls, board, chat, online, tab, T, past, P, msg, M, post, token }}
+      Login={App}
+      preview={false}
+    />
   );
 }
 createRoot(document.getElementById("root")).render(<Centre />);

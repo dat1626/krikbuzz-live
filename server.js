@@ -1,3 +1,4 @@
+import { extras } from "./extras.js";
 import express from "express";
 import pg from "pg";
 import bcrypt from "bcryptjs";
@@ -16,6 +17,7 @@ for (const sql of [
   await db.query(sql);
 const app = express();
 app.use(express.json({ limit: "8kb" }));
+extras(app);
 app.get("/api/health", (req, res) => res.json({ status: "ok" }));
 for (const action of ["signup", "login"])
   app.post("/api/auth/" + action, async (req, res) => {

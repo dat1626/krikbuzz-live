@@ -1,0 +1,548 @@
+import React, { useState, useRef } from "react";
+import {
+  Activity,
+  Radio,
+  Globe2,
+  ChartNoAxesCombined,
+  MessageCircle,
+  BookOpen,
+  UserRound,
+  ChevronRight,
+  ChevronLeft,
+  Send,
+  Sparkles,
+  Target,
+  Trophy,
+  History,
+  Flame,
+  PlayCircle,
+  Users,
+} from "lucide-react";
+import data from "./archive.json";
+import { probability } from "./insights";
+import Lab from "./Lab";
+const flags = import.meta.glob("./*.png", { eager: true, import: "default" });
+const countries = {
+  India: "in",
+  "New Zealand": "nz",
+  Australia: "au",
+  England: "gb-eng",
+  Pakistan: "pk",
+  "Sri Lanka": "lk",
+  "South Africa": "za",
+  Bangladesh: "bd",
+  Ireland: "ie",
+};
+const menu = [
+  ["Feed", "Match centre", Radio],
+  ["International", "International", Globe2],
+  ["What if", "Analysis", ChartNoAxesCombined],
+  ["Chat", "Fan chat", MessageCircle],
+  ["Tutor", "Tutor", BookOpen],
+];
+function Strip({ open }) {
+  const rail = useRef();
+  return (
+    <div className="rail">
+      <button
+        aria-label="Previous matches"
+        onClick={() =>
+          rail.current.scrollBy({ left: -310, behavior: "smooth" })
+        }
+      >
+        <ChevronLeft />
+      </button>
+      <div ref={rail}>
+        {[16, 6, 10, 4, 8, 19, 12].map((i) => {
+          const [date, a, b, t] = data.games[i];
+          return (
+            <button key={i} onClick={() => open(i)}>
+              <small>
+                <PlayCircle size={13} /> REPLAY　·　T20I <time>{date}</time>
+              </small>
+              <strong>
+                <img alt="" src={flags["./" + countries[a] + ".png"]} />
+                {a}
+                <em>vs</em>
+                <img alt="" src={flags["./" + countries[b] + ".png"]} />
+                {b}
+              </strong>
+            </button>
+          );
+        })}
+      </div>
+      <button
+        aria-label="Next matches"
+        onClick={() => rail.current.scrollBy({ left: 310, behavior: "smooth" })}
+      >
+        <ChevronRight />
+      </button>
+    </div>
+  );
+}
+function Pulse({ s }) {
+  const [pick, set] = useState(null);
+  const list = [...s.overs, ...(s.legal % 6 || s.overRuns ? [s.overRuns] : [])];
+  const idx = pick !== null && pick < list.length ? pick : list.length - 1;
+  return (
+    <div className="panel">
+      <h3>
+        <Activity />
+        Match pulse
+      </h3>
+      <small>
+        {idx < 0
+          ? "Waiting for play"
+          : "Over " +
+            (idx + 1) +
+            " · " +
+            list[idx] +
+            " runs" +
+            (idx === s.overs.length ? " so far" : "")}
+      </small>
+      <div className="plot">
+        {list.map((n, i) => (
+          <button
+            key={i}
+            onMouseEnter={() => set(i)}
+            onClick={() => set(i)}
+            onFocus={() => set(i)}
+            aria-label={"Over " + (i + 1) + " " + n + " runs"}
+            aria-pressed={idx === i}
+            style={{
+              height: Math.max(4, (n * 95) / Math.max(12, ...list)) + "%",
+            }}
+          />
+        ))}
+      </div>
+      <div className="between">
+        <small>Over 1</small>
+        <small>Over {list.length || 1}</small>
+      </div>
+      {s.target > 0 && (
+        <p>
+          Chase estimate{" "}
+          <strong>
+            {probability(
+              data.weights,
+              s.runs,
+              s.wickets,
+              s.legal,
+              s.target,
+            ).toFixed(1)}
+            %
+          </strong>
+        </p>
+      )}
+    </div>
+  );
+}
+export default function Dashboard({
+  balls,
+  board,
+  chat,
+  online,
+  tab,
+  T,
+  past,
+  P,
+  msg,
+  M,
+  post,
+  token,
+  Login,
+  preview,
+}) {
+  const [selected, select] = useState(null),
+    [view, V] = useState("Commentary"),
+    [ask, A] = useState(""),
+    [channel, H] = useState("");
+  const latest = balls.at(-1),
+    current = balls.find((b) => b.seq === past) || latest;
+  const s = current.score,
+    l = latest.score,
+    liveTab = ["Feed", "Predict", "Ranks", "Ask"].includes(tab);
+  function go(t, i = null) {
+    select(i);
+    T(t);
+    M("");
+    P(null);
+    window.scrollTo(0, 0);
+  }
+  function submit(path, payload) {
+    if (!token) return go("Account");
+    H(path);
+    post(path, payload);
+  }
+  const reply = (path) => channel === path && msg && <output>{msg}</output>;
+  const feed = balls.filter(
+    (b) =>
+      b.seq <= current.seq &&
+      b.score.cycle === s.cycle &&
+      b.innings === s.innings,
+  );
+  const askBox = (
+    <div className="panel assistant">
+      <h3>
+        <Sparkles />
+        Ask the match
+      </h3>
+      <small>
+        {preview
+          ? "Local answers · demo innings"
+          : "Live innings · verified stats"}
+      </small>
+      {[
+        "Who is the top scorer?",
+        "What is the run rate?",
+        "How many wickets?",
+      ].map((q) => (
+        <button
+          className="chip"
+          key={q}
+          onClick={() => submit("ask", { question: q })}
+        >
+          {q}
+        </button>
+      ))}
+      {reply("ask")}
+      <form
+        className="compose"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit("ask", { question: ask });
+          A("");
+        }}
+      >
+        <input
+          required
+          value={ask}
+          onChange={(e) => A(e.target.value)}
+          placeholder="Ask about the match"
+          aria-label="Ask about the match"
+        />
+        <button aria-label="Send question">
+          <Send />
+        </button>
+      </form>
+    </div>
+  );
+  const rank = (
+    <div className="panel">
+      <h3>
+        <Trophy />
+        Leaderboard
+      </h3>
+      {board.length ? (
+        board.map((p, i) => (
+          <article className="between" key={i}>
+            {i + 1}. {p.name}
+            <strong>{p.points} pts</strong>
+          </article>
+        ))
+      ) : (
+        <small>Scores appear after the first prediction is settled.</small>
+      )}
+    </div>
+  );
+  return (
+    <>
+      <header>
+        <div className="bound">
+          <button className="brand" onClick={() => go("Feed")}>
+            <i>
+              <Activity />
+            </i>
+            Krikbuzz <em>Live</em>
+          </button>
+          <nav>
+            {menu.map(([k, label, Icon]) => (
+              <button
+                key={k}
+                aria-pressed={
+                  tab === k ||
+                  (k === "What if" && ["Forecast", "Duels"].includes(tab))
+                }
+                onClick={() => go(k)}
+              >
+                <Icon />
+                {label}
+              </button>
+            ))}
+          </nav>
+          <button
+            className="profile"
+            onClick={() => go("Account")}
+            aria-label="Account"
+          >
+            <UserRound />
+            {preview ? "Guest" : token ? "Account" : "Sign in"}
+          </button>
+        </div>
+      </header>
+      <main className="bound">
+        {liveTab ? (
+          <>
+            <Strip open={(i) => go("International", i)} />
+            <section className="stadium">
+              <div className="between">
+                <small>
+                  <i className="badge">
+                    {past ? "REPLAY" : online ? "● LIVE" : "RECONNECTING"}
+                  </i>{" "}
+                  SIMULATED T20　·　INNINGS {s.innings}
+                </small>
+                <button onClick={() => V("Timeline")}>
+                  <History /> Timeline
+                </button>
+              </div>
+              <h1>
+                {s.team} <span>vs</span> {s.team === "Pune" ? "Nagpur" : "Pune"}
+              </h1>
+              <div className="scoreline">
+                <strong>
+                  {s.runs}/{s.wickets}
+                </strong>
+                <span>{s.display} overs</span>
+                <span>CRR {s.rate}</span>
+              </div>
+              {s.target > 0 && (
+                <p>
+                  {Math.max(0, s.target - s.runs)} needed off {120 - s.legal}{" "}
+                  balls
+                </p>
+              )}
+              <div className="recent" key={current.seq}>
+                Recent{" "}
+                {s.recent.map((m, i) => (
+                  <b key={i} className={"m" + m}>
+                    {m}
+                  </b>
+                ))}
+              </div>
+              {["W", "4", "6"].includes(current.mark) && (
+                <strong key={current.seq} className="burst">
+                  {{ W: "WICKET", 4: "FOUR", 6: "SIX" }[current.mark]}
+                </strong>
+              )}
+            </section>
+            <div className="columns">
+              <aside>
+                <div className="panel">
+                  <h3>
+                    <Users />
+                    At the crease
+                  </h3>
+                  {s.players.map(
+                    (p, i) =>
+                      !p.out &&
+                      (i === s.a || i === s.b) && (
+                        <article className="batter" key={i}>
+                          <i
+                            style={{
+                              backgroundPosition:
+                                (i % 2 ? "100%" : "0%") +
+                                " " +
+                                (s.innings === 1 ? "0%" : "100%"),
+                            }}
+                          />
+                          <strong>
+                            {p.name}
+                            {i === s.a ? " *" : ""}
+                          </strong>
+                          <strong>
+                            {p.r} <small>({p.b})</small>
+                          </strong>
+                        </article>
+                      ),
+                  )}
+                </div>
+                <Pulse s={s} />
+                {rank}
+              </aside>
+              <div className="panel centre">
+                <nav>
+                  {["Commentary", "Scorecard", "Timeline"].map((k) => (
+                    <button
+                      aria-pressed={view === k}
+                      key={k}
+                      onClick={() => V(k)}
+                    >
+                      {k}
+                    </button>
+                  ))}
+                </nav>
+                {(past || view === "Timeline") && (
+                  <label>
+                    Delivery #{current.seq}
+                    <input
+                      type="range"
+                      min={balls[0].seq}
+                      max={latest.seq}
+                      value={current.seq}
+                      onChange={(e) => P(+e.target.value)}
+                    />
+                    {past && (
+                      <button onClick={() => P(null)}>Return live</button>
+                    )}
+                  </label>
+                )}
+                {view === "Scorecard" ? (
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Batter</th>
+                        <th>R</th>
+                        <th>B</th>
+                        <th>SR</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {s.players.map((p) => (
+                        <tr key={p.name}>
+                          <td>
+                            {p.name}
+                            {p.out ? " · out" : ""}
+                          </td>
+                          <td>{p.r}</td>
+                          <td>{p.b}</td>
+                          <td>{p.b ? ((100 * p.r) / p.b).toFixed(1) : "–"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : (
+                  feed
+                    .slice(-30)
+                    .reverse()
+                    .map((b) => (
+                      <article className="ball" key={b.seq}>
+                        <small>{b.score.display}</small>
+                        <b className={"m" + b.mark}>{b.mark}</b>
+                        <div>
+                          <strong>{b.batter}</strong>
+                          <p>{b.line?.text || "Delivery recorded"}</p>
+                        </div>
+                        <small>
+                          {b.score.runs}/{b.score.wickets}
+                        </small>
+                      </article>
+                    ))
+                )}
+              </div>
+              <aside>
+                <div className="panel picks">
+                  <h3>
+                    <Target />
+                    Predict the over
+                  </h3>
+                  <p>
+                    {latest.over < 20 && !l.end
+                      ? "Runs in over " + (latest.over + 1) + "?"
+                      : "Waiting for the next innings"}
+                  </p>
+                  <div className="between">
+                    {["0-5", "6-10", "11+"].map((bucket) => (
+                      <button
+                        disabled={!online || l.end || latest.over >= 20}
+                        key={bucket}
+                        onClick={() =>
+                          submit("predictions", {
+                            innings: l.innings,
+                            over: latest.over + 1,
+                            bucket,
+                          })
+                        }
+                      >
+                        {bucket}
+                      </button>
+                    ))}
+                  </div>
+                  <small>Exact +10 pts　·　Adjacent +3 pts</small>
+                  {reply("predictions")}
+                </div>
+                {askBox}
+                <button className="chatlink" onClick={() => go("Chat")}>
+                  <MessageCircle />
+                  Join fan chat
+                </button>
+              </aside>
+            </div>
+          </>
+        ) : (
+          <div className="panel tools">
+            {tab === "Account" ? (
+              token ? (
+                <>
+                  <h2>{preview ? "Guest session" : "Your account"}</h2>
+                  <button
+                    onClick={() => {
+                      if (!preview) sessionStorage.removeItem("token");
+                      location.reload();
+                    }}
+                  >
+                    {preview ? "Reset demo" : "Sign out"}
+                  </button>
+                </>
+              ) : (
+                <Login />
+              )
+            ) : tab === "Chat" ? (
+              <>
+                <h2>Fan chat</h2>
+                <form
+                  className="compose"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    submit("chat", { text: e.target.body.value });
+                    e.target.reset();
+                  }}
+                >
+                  <input
+                    name="body"
+                    required
+                    maxLength="300"
+                    placeholder="Message fans"
+                  />
+                  <button>Send</button>
+                </form>
+                {reply("chat")}
+                {chat
+                  .slice()
+                  .reverse()
+                  .map((m) => (
+                    <article key={m.id}>
+                      {m.name} · {m.text}
+                    </article>
+                  ))}
+              </>
+            ) : (
+              <>
+                {["What if", "Duels", "Forecast"].includes(tab) && (
+                  <nav>
+                    {["What if", "Duels", "Forecast"].map((k) => (
+                      <button
+                        key={k}
+                        aria-pressed={k === tab}
+                        onClick={() => go(k)}
+                      >
+                        {k}
+                      </button>
+                    ))}
+                  </nav>
+                )}
+                <Lab tab={tab} s={s} selected={selected} />
+              </>
+            )}
+          </div>
+        )}
+        {preview && (
+          <footer>
+            Private preview · Local picks and chat · Simulated and historical
+            data
+          </footer>
+        )}
+      </main>
+    </>
+  );
+}

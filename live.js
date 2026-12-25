@@ -1,3 +1,4 @@
+import { international } from "./international.js";
 import { WebSocketServer } from "ws";
 import jwt from "jsonwebtoken";
 import express from "express";
@@ -28,11 +29,14 @@ export async function mount(app, db, secret) {
   function send(ws, v) {
     if (ws.readyState === 1) ws.send(JSON.stringify(v));
   }
-  function emit(v) {
+  function emit(v, room = "demo") {
     for (const ws of hub.clients)
-      if (ws.pending) ws.pending.push(v);
+      if (ws.room !== room) continue;
+      else if (ws.pending) ws.pending.push(v);
       else send(ws, v);
   }
+  await q("alter table chat add column if not exists room text default 'demo'");
+  const intl = await international(app, q, emit, send);
   const history = async (n) =>
     (await q("select event from balls where seq>$1 order by seq", n)).map(
       (x) => x.event,
@@ -42,28 +46,36 @@ export async function mount(app, db, secret) {
       "select name,sum(points)::int points from picks join users on users.id=uid where cycle=$1 and points is not null group by uid,name order by points desc,uid limit 50",
       last?.score.cycle || 1,
     );
-  const messages = async () =>
+  const messages = async (id = "demo") =>
     (
       await q(
-        "select chat.id,name,body as text from chat join users on users.id=uid order by chat.id desc limit 40",
+        "select chat.id,name,body as text from chat join users on users.id=uid where room=$1 order by chat.id desc limit 40",
+        id,
       )
     ).reverse();
   hub.on("connection", async (ws, req) => {
     const u = new URL(req.url, "http://local").searchParams;
     let n = Number(u.get("since"));
-    if (u.get("matchId") !== "demo" || !Number.isSafeInteger(n) || n < 0)
+    const id = (ws.room = u.get("matchId"));
+    if ((id !== "demo" && !intl.find(id)) || !Number.isSafeInteger(n) || n < 0)
       return ws.close(1008);
     ws.pending = [];
+    if (id !== "demo") intl.watch(ws, id);
     try {
-      for (const b of await history(n)) {
+      for (const b of await (id === "demo"
+        ? history(n)
+        : intl.history(id, n))) {
         send(ws, b);
         n = b.seq;
       }
       for (const e of ws.pending)
-        if (e.type !== "ball" || e.seq > n) send(ws, e);
+        if (!e.seq || e.type === "commentary" || e.seq > n) send(ws, e);
       ws.pending = null;
-      send(ws, { type: "board", rows: await leaders() });
-      send(ws, { type: "chat", rows: await messages() });
+      send(ws, {
+        type: "board",
+        rows: id === "demo" ? await leaders() : await intl.board(id),
+      });
+      send(ws, { type: "chat", rows: await messages(id) });
     } catch {
       ws.close(1011);
     }
@@ -115,6 +127,7 @@ export async function mount(app, db, secret) {
     r.json({
       matches: [
         { id: "demo", last_seq: last?.seq || 0, latest: last, configured },
+        ...intl.all(),
       ],
     }),
   );
@@ -127,7 +140,7 @@ export async function mount(app, db, secret) {
   app.get(root + "/leaderboard", async (_, r) =>
     r.json({ leaderboard: await leaders() }),
   );
-  app.use(root, async (req, r, next) => {
+  app.use("/api/matches/:id", async (req, r, next) => {
     try {
       req.uid = jwt.verify(
         req.headers.authorization?.match(/^Bearer (.+)$/)?.[1],
@@ -136,6 +149,8 @@ export async function mount(app, db, secret) {
     } catch {
       return r.sendStatus(401);
     }
+    req.room = req.params.id;
+    if (req.room !== "demo" && !intl.find(req.room)) return r.sendStatus(404);
     next();
   });
   app.post(root + "/simulate", async (req, r) => {
@@ -146,32 +161,34 @@ export async function mount(app, db, secret) {
       return r.sendStatus(403);
     r.json(await serial(tick));
   });
-  app.post(root + "/predictions", (req, r) =>
-    serial(async () => {
-      const { innings, over, bucket } = req.body || {},
-        s = last?.score;
-      if (!buckets.includes(bucket)) return r.sendStatus(400);
-      if (
-        !s ||
-        s.end ||
-        s.innings !== innings ||
-        over !== last.over + 1 ||
-        over > 20
-      )
-        return r.sendStatus(409);
-      const rows = await q(
-        "insert into picks(uid,cycle,innings,ov,bucket) values($1,$2,$3,$4,$5) on conflict do nothing returning bucket",
-        req.uid,
-        s.cycle,
-        innings,
-        over,
-        bucket,
-      );
-      return rows.length ? r.json(rows[0]) : r.sendStatus(409);
-    }),
+  app.post("/api/matches/:id/predictions", (req, r) =>
+    req.room !== "demo"
+      ? intl.predict(req.room, req, r)
+      : serial(async () => {
+          const { innings, over, bucket } = req.body || {},
+            s = last?.score;
+          if (!buckets.includes(bucket)) return r.sendStatus(400);
+          if (
+            !s ||
+            s.end ||
+            s.innings !== innings ||
+            over !== last.over + 1 ||
+            over > 20
+          )
+            return r.sendStatus(409);
+          const rows = await q(
+            "insert into picks(uid,cycle,innings,ov,bucket) values($1,$2,$3,$4,$5) on conflict do nothing returning bucket",
+            req.uid,
+            s.cycle,
+            innings,
+            over,
+            bucket,
+          );
+          return rows.length ? r.json(rows[0]) : r.sendStatus(409);
+        }),
   );
   const limits = new Map();
-  app.post(root + "/chat", async (req, r) => {
+  app.post("/api/matches/:id/chat", async (req, r) => {
     const text = req.body?.text;
     if (typeof text !== "string" || !text.trim() || text.length > 300)
       return r.sendStatus(400);
@@ -185,8 +202,13 @@ export async function mount(app, db, secret) {
       ["allow", "block"],
     );
     if (verdict !== "allow") return r.sendStatus(verdict ? 422 : 503);
-    await q("insert into chat(uid,body) values($1,$2)", req.uid, text);
-    emit({ type: "chat", rows: await messages() });
+    await q(
+      "insert into chat(uid,body,room) values($1,$2,$3)",
+      req.uid,
+      text,
+      req.room,
+    );
+    emit({ type: "chat", rows: await messages(req.room) }, req.room);
     r.json({ ok: true });
   });
   app.post(root + "/ask", async (req, r) => {
