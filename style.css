@@ -9,7 +9,7 @@ body {
     15px/1.45 system-ui,
     sans-serif;
   --surface: white;
-  --green: #007c60;
+  --accent: #254eb6;
   --muted: #586a80;
   --line: #e2e8ee;
 }
@@ -34,8 +34,8 @@ button {
   font-size: 14px;
 }
 button:hover {
-  background: #e6f7ee;
-  color: #016c54;
+  background: #e7edff;
+  color: #193581;
 }
 button:disabled {
   opacity: 0.55;
@@ -61,7 +61,7 @@ h3 {
   margin-bottom: 14px;
 }
 h3 svg {
-  color: var(--green);
+  color: var(--accent);
 }
 small,
 label,
@@ -76,21 +76,20 @@ footer {
   padding: 22px 0;
 }
 a {
-  color: var(--green);
+  color: var(--accent);
 }
 .bound {
   width: min(1210px, 94%);
   margin: auto;
 }
 header {
-  background: #0a192b;
+  background: #060910;
   color: white;
 }
 header .bound,
 nav,
 .between,
 .scoreline,
-.recent,
 .batter,
 .rail,
 .rail > div,
@@ -121,8 +120,8 @@ header .bound {
   gap: 5px;
 }
 .brand i {
-  background: #bdfa62;
-  color: #0b2531;
+  background: #f7f9ff;
+  color: #0c1733;
   border-radius: 10px;
   display: grid;
   place-items: center;
@@ -136,7 +135,7 @@ header .bound {
   height: 26px;
 }
 .brand em {
-  color: #bdfa62;
+  color: #f7f9ff;
 }
 .brand:hover {
   background: none;
@@ -147,12 +146,12 @@ header .bound {
   border-radius: 30px;
 }
 .bound nav button[aria-pressed="true"] {
-  background: #e3f7ed;
-  color: var(--green);
+  background: #e4ebff;
+  color: var(--accent);
 }
 header .bound nav button[aria-pressed="true"] {
-  background: #213641;
-  color: #bdfa62;
+  background: #20335b;
+  color: #f7f9ff;
 }
 header nav button {
   color: #c3ccdb;
@@ -189,7 +188,7 @@ header nav {
 }
 .rail small {
   font-size: 11px;
-  color: var(--green);
+  color: var(--accent);
   letter-spacing: 0.4px;
 }
 .rail time {
@@ -209,38 +208,16 @@ h1 span {
   opacity: 0.67;
   font-style: normal;
 }
-.stadium {
-  background:
-    linear-gradient(90deg, #061829fa, #092039c9 33%, #081f3320 86%),
-    url(./ground.webp) center 58% / cover;
-  color: white;
-  border-radius: 20px;
-  padding: 24px 32px;
-  position: relative;
-  overflow: hidden;
-}
-.stadium small {
-  color: white;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 1px;
-}
-.stadium button {
-  color: white;
-  background: #091b30aa;
-  border-color: #ffffff55;
-  padding: 8px 13px;
-}
 .badge {
   display: inline-block;
-  background: #c1ff68;
-  color: #142b1e;
+  background: #e3ecff;
+  color: #13295d;
   border-radius: 6px;
   font-style: normal;
   padding: 5px 9px;
   margin-right: 8px;
 }
-.stadium h1 {
+.scoreboard h1 {
   font-size: 30px;
   letter-spacing: -1px;
   margin: 12px 0 0;
@@ -260,12 +237,6 @@ h1 span {
 .scoreline span {
   font-weight: 600;
 }
-.recent {
-  margin-top: 14px;
-  gap: 7px;
-  font-size: 13px;
-}
-.recent b,
 .ball b {
   border-radius: 50%;
   width: 31px;
@@ -281,42 +252,17 @@ h1 span {
   background: #f0f4f8;
   color: #334155;
 }
-.recent .m6,
 .ball .m6 {
   background: #8052df;
   color: white;
 }
-.recent .m4,
 .ball .m4 {
-  background: #bdfa62;
-  color: #103325;
+  background: #bad2ff;
+  color: #142150;
 }
-.recent .mW,
 .ball .mW {
   background: #e0484d;
   color: white;
-}
-.burst {
-  position: absolute;
-  right: 9%;
-  bottom: 25%;
-  font-size: 46px;
-  font-style: italic;
-  text-shadow: 0 3px 20px #000;
-  animation: pop 1.7s both;
-  pointer-events: none;
-}
-@keyframes pop {
-  0%,
-  100% {
-    opacity: 0;
-    transform: translateY(15px);
-  }
-  20%,
-  70% {
-    opacity: 1;
-    transform: none;
-  }
 }
 .columns {
   display: grid;
@@ -372,7 +318,7 @@ article {
   padding: 0;
   border-radius: 4px 4px 0 0;
   border: 0;
-  background: #0ea47e;
+  background: #577fdc;
 }
 .plot [aria-pressed="true"] {
   background: #142f49;
@@ -407,14 +353,14 @@ article {
   margin-bottom: 0;
 }
 .picks h3 svg {
-  color: #e28220;
+  color: #4870ce;
 }
 .assistant {
-  background: linear-gradient(148deg, #f3efff, #fff 70%);
-  border-color: #ded8ff;
+  background: linear-gradient(148deg, #ecf2ff, #fff 70%);
+  border-color: #d6e1ff;
 }
 .assistant h3 svg {
-  color: #7856d2;
+  color: #3458ae;
 }
 .chip {
   font-size: 13px;
@@ -435,7 +381,7 @@ article {
 }
 .compose button,
 .chatlink {
-  background: #102639;
+  background: #101d3b;
   color: white;
 }
 .compose button {
@@ -444,7 +390,7 @@ article {
 output {
   display: block;
   margin-top: 10px;
-  color: var(--green);
+  color: var(--accent);
 }
 .tools {
   max-width: 840px;
@@ -462,7 +408,7 @@ output {
   margin: 3px;
 }
 .lab section {
-  background: #11293d;
+  background: #101c37;
   color: white;
   padding: 20px;
   border-radius: 16px;
@@ -480,7 +426,7 @@ select,
 meter {
   width: 100%;
   margin: 6px 0;
-  accent-color: var(--green);
+  accent-color: var(--accent);
 }
 meter {
   height: 28px;
@@ -545,7 +491,7 @@ th:first-child {
     left: 0;
     right: 0;
     padding: 7px 4px calc(7px + env(safe-area-inset-bottom));
-    background: #0a192b;
+    background: #060910;
     z-index: 10;
     justify-content: space-evenly;
   }
@@ -567,35 +513,12 @@ th:first-child {
   .rail > div button {
     min-width: 239px;
   }
-  .stadium {
-    padding: 16px;
-    background-position: 64% center;
-  }
-  .stadium small {
-    font-size: 9px;
-    letter-spacing: 0;
-  }
-  .stadium button {
-    font-size: 11px;
-    padding: 6px;
-  }
-  .stadium h1 {
-    font-size: 24px;
-  }
   .scoreline strong {
     font-size: 45px;
   }
   .scoreline {
     font-size: 13px;
     gap: 10px;
-  }
-  .recent {
-    gap: 4px;
-  }
-  .recent b {
-    width: 25px;
-    height: 25px;
-    font-size: 11px;
   }
   .columns {
     display: flex;
@@ -628,10 +551,6 @@ th:first-child {
   .assistant {
     order: 1;
   }
-  .burst {
-    font-size: 23px;
-    bottom: 45%;
-  }
   .ball {
     gap: 6px;
   }
@@ -643,11 +562,6 @@ th:first-child {
   }
   .score {
     font-size: 42px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .burst {
-    display: none;
   }
 }
 
@@ -681,7 +595,7 @@ header .theme-switch:hover {
   color: #192953;
 }
 header .theme-switch:is(:hover, :focus-visible) {
-  outline: 2px solid #bdfa62;
+  outline: 2px solid #f7f9ff;
   outline-offset: 2px;
 }
 @media (max-width: 520px), (min-width: 791px) and (max-width: 1100px) {
@@ -697,25 +611,25 @@ header .theme-switch:is(:hover, :focus-visible) {
 }
 :root[data-theme="night"] {
   color-scheme: dark;
-  --deep: #081320;
-  --selected: #173e3c;
+  --deep: #040508;
+  --selected: #202f51;
 }
 [data-theme="night"] body {
   background: var(--deep);
   color: #edf4fc;
-  --surface: #122236;
+  --surface: #0f1522;
   --muted: #acbdd2;
-  --line: #2a4058;
-  --green: #63e4bd;
+  --line: #252e41;
+  --accent: #acc6ff;
 }
 [data-theme="night"] :is(input, select, .chip, .picks button) {
-  background: #0b192a;
+  background: #080d17;
   color: #edf4fc;
 }
 [data-theme="night"] main button:hover:not(.plot button),
 [data-theme="night"] main nav button[aria-pressed="true"] {
   background: var(--selected);
-  color: var(--green);
+  color: var(--accent);
 }
 [data-theme="night"] .ball p {
   color: #c1cfe0;
@@ -725,17 +639,17 @@ header .theme-switch:is(:hover, :focus-visible) {
   color: #e1ecfc;
 }
 [data-theme="night"] .plot [aria-pressed="true"] {
-  background: #bdfa62;
+  background: #f7f9ff;
 }
 [data-theme="night"] .assistant {
-  background: linear-gradient(148deg, #292646, var(--surface) 75%);
-  border-color: #47456b;
+  background: linear-gradient(148deg, #172441, var(--surface) 75%);
+  border-color: #2d4167;
 }
 [data-theme="night"] .assistant h3 svg {
-  color: #b9a7ff;
+  color: #afcaff;
 }
 [data-theme="night"] :is(.compose button, .chatlink) {
-  background: #24465b;
+  background: #253963;
   color: white;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -747,5 +661,155 @@ header .theme-switch:is(:hover, :focus-visible) {
       background-color 0.18s ease,
       color 0.18s ease,
       border-color 0.18s ease;
+  }
+}
+.scoreboard {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  padding: 22px 32px;
+  background: #101d3b;
+  color: #fff;
+  border: 1px solid #2b3d62;
+  border-radius: 18px;
+}
+.scoreboard small {
+  color: #c3d2ee;
+  font-weight: 500;
+}
+.scoreboard p {
+  grid-column: 1/-1;
+  margin: 12px 0 0;
+  border-top: 1px solid #ffffff24;
+  padding-top: 12px;
+}
+.scoreline div {
+  display: grid;
+  gap: 4px;
+  border-left: 1px solid #ffffff40;
+  padding-left: 18px;
+}
+.scoreline {
+  font-variant-numeric: tabular-nums;
+}
+.badge {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+.over-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 0 12px;
+  min-height: 48px;
+  font-size: 14px;
+}
+.switch-over {
+  font-size: 13px;
+  padding: 8px 10px;
+  color: var(--accent);
+}
+.switch-over svg {
+  width: 16px;
+}
+.provider-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  color: var(--muted);
+}
+.rail .live-card {
+  text-align: left;
+  max-width: 330px;
+}
+.live-card span,
+.live-card strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.live-card span {
+  font-size: 13px;
+}
+button:focus-visible {
+  outline: 2px solid #739cff;
+  outline-offset: 2px;
+}
+[data-theme="night"] .scoreboard {
+  background: #101b34;
+}
+[data-theme="night"] .picks button:hover {
+  background: #243b68;
+}
+@media (max-width: 790px) {
+  .scoreboard {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    padding: 16px 18px;
+  }
+  .scoreboard h1 {
+    font-size: 24px;
+    margin-top: 8px;
+  }
+  .scoreline div {
+    padding-left: 14px;
+  }
+  .scoreboard p {
+    margin: 0;
+  }
+  .columns .centre {
+    order: -4;
+    max-height: none;
+    overflow: visible;
+  }
+  .centre nav {
+    flex-wrap: wrap;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  button {
+    transition:
+      transform 0.16s ease,
+      background-color 0.18s ease,
+      color 0.18s ease,
+      border-color 0.18s ease;
+  }
+  button:not(:disabled):active {
+    transform: scale(0.96);
+  }
+  .ball,
+  .scoreline strong,
+  .fixture {
+    animation: score-in 0.28s ease-out;
+  }
+  .plot button {
+    transition:
+      height 0.32s ease,
+      background-color 0.2s;
+  }
+  .rail > div {
+    scroll-behavior: smooth;
+  }
+  @media (hover: hover) {
+    .fixture:hover,
+    .picks button:not(:disabled):hover,
+    .switch-over:hover {
+      transform: translateY(-2px);
+      border-color: #7298ee;
+    }
+  }
+}
+@keyframes score-in {
+  from {
+    opacity: 0.55;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }

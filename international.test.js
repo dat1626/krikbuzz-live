@@ -55,3 +55,28 @@ test("replay reproduces archived scores", () => {
       assert.deepEqual([s.runs, s.wickets, s.legal], g.events[i].slice(0, 3));
     }
 });
+test("CricketData fixtures keep the status when scores are incomplete", async () => {
+  const fetchFixture = provider(" sample ", async (url) => {
+    assert.equal(url.pathname, "/v1/matches");
+    assert.equal(url.searchParams.get("offset"), "25");
+    assert.equal(url.searchParams.get("apikey"), "sample");
+    return Response.json({
+      status: "success",
+      data: [
+        null,
+        {
+          id: "game",
+          teams: ["India", "England"],
+          matchType: "odi",
+          status: "Scheduled",
+          score: [null, { inning: "India", r: 0 }],
+        },
+      ],
+    });
+  });
+  const result = await fetchFixture("matches", "", 25);
+  assert.equal(result.rows[0].score, "");
+  assert.equal(result.rows[0].phase, "Upcoming");
+  assert.equal(result.rows[0].format, "ODI");
+  assert.equal((await provider("  ")("currentMatches")).missing, true);
+});

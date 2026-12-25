@@ -3,14 +3,22 @@ import archive from "./archive.json" with { type: "json" };
 export function listings(rows) {
   return rows.flatMap((m) => {
     if (
+      !m ||
       !Array.isArray(m.teams) ||
       !m.teams.every((t) => typeof t === "string") ||
       !/^[-\w]{1,80}$/.test(m.id || "")
     )
       return [];
-    const item = normalize([
-      { ...m, score: Array.isArray(m.score) ? m.score : [] },
-    ])[0];
+    const score = (Array.isArray(m.score) ? m.score : []).filter(
+      (x) =>
+        x &&
+        typeof x.inning === "string" &&
+        x.inning.trim() &&
+        [x.r, x.w, x.o].every(
+          (v) => typeof v === "number" && Number.isFinite(v) && v >= 0,
+        ),
+    );
+    const item = normalize([{ ...m, score }])[0];
     if (!item) return [];
     return [
       {
@@ -54,6 +62,7 @@ export function detail(kind, d) {
   }));
 }
 export function provider(key, request = fetch) {
+  key = key?.trim();
   const cached = new Map(),
     waiting = new Map();
   let day = "",

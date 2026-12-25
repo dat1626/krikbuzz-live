@@ -15,13 +15,13 @@ import {
   Sparkles,
   Target,
   Trophy,
-  History,
   Flame,
   PlayCircle,
   Users,
 } from "lucide-react";
 import data from "./archive.json";
 import { probability } from "./insights";
+import { useLoad } from "./Scores.jsx";
 import Lab from "./Lab";
 const flags = import.meta.glob("./*.png", { eager: true, import: "default" });
 function ThemeSwitch() {
@@ -73,17 +73,35 @@ const menu = [
 ];
 function Strip({ open }) {
   const rail = useRef();
+  const matches = useLoad("/api/international");
+  const live = (matches.rows || [])
+    .filter((m) => m.phase === "Live")
+    .slice(0, 6);
   return (
     <div className="rail">
       <button
         aria-label="Previous matches"
-        onClick={() =>
-          rail.current.scrollBy({ left: -310, behavior: "smooth" })
-        }
+        onClick={() => rail.current.scrollBy({ left: -310 })}
       >
         <ChevronLeft />
       </button>
       <div ref={rail}>
+        {live.map((m) => (
+          <button className="live-card" key={m.id} onClick={() => open(m)}>
+            <small>
+              <Radio /> {matches.error ? "CACHED" : "LIVE · DELAYED"} ·{" "}
+              {m.format}{" "}
+              <time>
+                {new Date(matches.at).toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+              </time>
+            </small>
+            <strong>{m.name}</strong>
+            <span>{m.score || m.status}</span>
+          </button>
+        ))}
         {[16, 6, 10, 4, 8, 19, 12].map((i) => {
           const [date, a, b, t] = data.games[i];
           return (
@@ -104,7 +122,7 @@ function Strip({ open }) {
       </div>
       <button
         aria-label="Next matches"
-        onClick={() => rail.current.scrollBy({ left: 310, behavior: "smooth" })}
+        onClick={() => rail.current.scrollBy({ left: 310 })}
       >
         <ChevronRight />
       </button>
@@ -206,9 +224,13 @@ export default function Dashboard({
     post(path, payload);
   }
   const reply = (path) => channel === path && msg && <output>{msg}</output>;
+  const [previous, showPrevious] = useState(false);
+  const canReview = current.over > 1 && view === "Commentary";
+  const shownOver = current.over - Number(previous && canReview);
   const feed = balls.filter(
     (b) =>
       b.seq <= current.seq &&
+      b.over === shownOver &&
       b.score.cycle === s.cycle &&
       b.innings === s.innings,
   );
@@ -318,46 +340,40 @@ export default function Dashboard({
         {liveTab ? (
           <>
             <Strip open={(i) => go("International", i)} />
-            <section className="stadium">
-              <div className="between">
+            <section className="scoreboard" aria-label="Scoreboard">
+              <div>
                 <small>
                   <i className="badge">
-                    {past ? "REPLAY" : online ? "● LIVE" : "RECONNECTING"}
+                    {past ? "REPLAY" : online ? "LIVE" : "RECONNECTING"}
                   </i>{" "}
-                  SIMULATED T20　·　INNINGS {s.innings}
+                  Simulated T20 · Innings {s.innings}
                 </small>
-                <button onClick={() => V("Timeline")}>
-                  <History /> Timeline
-                </button>
+                <h1>
+                  {s.team} <span>vs</span>{" "}
+                  {s.team === "Pune" ? "Nagpur" : "Pune"}
+                </h1>
               </div>
-              <h1>
-                {s.team} <span>vs</span> {s.team === "Pune" ? "Nagpur" : "Pune"}
-              </h1>
-              <div className="scoreline">
-                <strong>
+              <div className="scoreline" aria-live="polite" aria-atomic="true">
+                <strong key={current.seq}>
                   {s.runs}/{s.wickets}
                 </strong>
-                <span>{s.display} overs</span>
-                <span>CRR {s.rate}</span>
+                <div>
+                  <span>{s.display} overs</span>
+                  <small>CRR {s.rate}</small>
+                </div>
               </div>
               {s.target > 0 && (
                 <p>
-                  {Math.max(0, s.target - s.runs)} needed off {120 - s.legal}{" "}
-                  balls
+                  {s.runs >= s.target
+                    ? "Target reached"
+                    : s.end
+                      ? "Chase finished"
+                      : Math.max(0, s.target - s.runs) +
+                        " needed off " +
+                        (120 - s.legal) +
+                        " balls"}{" "}
+                  · Target {s.target}
                 </p>
-              )}
-              <div className="recent" key={current.seq}>
-                Recent{" "}
-                {s.recent.map((m, i) => (
-                  <b key={i} className={"m" + m}>
-                    {m}
-                  </b>
-                ))}
-              </div>
-              {["W", "4", "6"].includes(current.mark) && (
-                <strong key={current.seq} className="burst">
-                  {{ W: "WICKET", 4: "FOUR", 6: "SIX" }[current.mark]}
-                </strong>
               )}
             </section>
             <div className="columns">
@@ -400,7 +416,10 @@ export default function Dashboard({
                     <button
                       aria-pressed={view === k}
                       key={k}
-                      onClick={() => V(k)}
+                      onClick={() => {
+                        V(k);
+                        showPrevious(false);
+                      }}
                     >
                       {k}
                     </button>
@@ -446,10 +465,31 @@ export default function Dashboard({
                     </tbody>
                   </table>
                 ) : (
-                  feed
-                    .slice(-30)
-                    .reverse()
-                    .map((b) => (
+                  <>
+                    <div className="over-bar">
+                      <strong>
+                        Over {shownOver} ·{" "}
+                        {feed.reduce((n, b) => n + b.runs, 0)} runs
+                      </strong>
+                      {canReview && (
+                        <button
+                          className="switch-over"
+                          aria-pressed={previous}
+                          onClick={() => showPrevious(!previous)}
+                        >
+                          {previous ? (
+                            <>
+                              <Radio /> Latest over
+                            </>
+                          ) : (
+                            <>
+                              <ChevronLeft /> Last over
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                    {feed.reverse().map((b) => (
                       <article className="ball" key={b.seq}>
                         <small>{b.score.display}</small>
                         <b className={"m" + b.mark}>{b.mark}</b>
@@ -461,7 +501,8 @@ export default function Dashboard({
                           {b.score.runs}/{b.score.wickets}
                         </small>
                       </article>
-                    ))
+                    ))}
+                  </>
                 )}
               </div>
               <aside>

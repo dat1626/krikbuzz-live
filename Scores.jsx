@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { probability } from "./insights";
 import data from "./archive.json";
-function useLoad(path) {
+export function useLoad(path) {
   const [state, set] = useState({});
+  const [attempt, retry] = useState(0);
   useEffect(() => {
     let active = true;
     async function refresh() {
@@ -22,8 +23,11 @@ function useLoad(path) {
       active = false;
       clearInterval(timer);
     };
-  }, [path]);
-  return state.path === path ? state : {};
+  }, [path, attempt]);
+  return {
+    ...(state.path === path ? state : {}),
+    retry: () => retry((a) => a + 1),
+  };
 }
 function Details({ id, kind }) {
   const d = useLoad("/api/international/" + id + "/" + kind);
@@ -105,7 +109,11 @@ function Room({ m, close }) {
         if (e.matchId === m.id && e.seq > n) {
           if (e.seq !== n + 1) return ws.close();
           n = e.seq;
-          E((old) => [e, ...old.slice(0, 29)]);
+          E((old) =>
+            replay
+              ? [e, ...old.filter((x) => x.over === e.over)]
+              : [e, ...old.slice(0, 29)],
+          );
         }
       };
     }
@@ -115,7 +123,7 @@ function Room({ m, close }) {
       clearTimeout(timer);
       ws.close();
     };
-  }, [m.id]);
+  }, [m.id, replay]);
   const e = events[0],
     s = e?.score,
     match = e?.match || m,
@@ -260,7 +268,7 @@ function Room({ m, close }) {
           {x.name} · {x.text}
         </p>
       ))}
-      <h3>{replay ? "Recent deliveries" : "Score changes"}</h3>
+      <h3>{replay ? "Over " + (e?.over || 1) : "Score changes"}</h3>
       {events.map((x) => (
         <article key={x.seq}>
           {replay
@@ -283,10 +291,14 @@ function Room({ m, close }) {
   );
 }
 export default function Scores({ selected }) {
-  const [mode, S] = useState(selected === null ? "Current" : "Classics"),
+  const [mode, S] = useState(
+      Number.isInteger(selected) ? "Classics" : "Current",
+    ),
     [page, P] = useState(0),
     [search, Q] = useState(""),
-    [room, R] = useState(null),
+    [room, R] = useState(
+      selected && typeof selected === "object" ? selected : null,
+    ),
     [format, F] = useState("All");
   const d = useLoad(
     "/api/international?fixtures=" +
@@ -301,7 +313,8 @@ export default function Scores({ selected }) {
         (format === "All" || m.format.startsWith(format)),
     );
   useEffect(() => {
-    if (selected != null && d.classics?.[selected]) R(d.classics[selected]);
+    if (Number.isInteger(selected) && d.classics?.[selected])
+      R(d.classics[selected]);
   }, [selected, Boolean(d.classics)]);
   if (room) return <Room m={room} close={() => R(null)} />;
   return (
@@ -324,11 +337,24 @@ export default function Scores({ selected }) {
         ))}
       </nav>
       {!classic && (
-        <p role="status">
+        <p className="provider-status" role="status">
           {d.missing
             ? "CricketData key missing. Set CRICKET_API_KEY in .env and restart. Classics are ready."
             : d.error || "CricketData · Scores may be delayed."}{" "}
-          {d.at && "Checked " + new Date(d.at).toLocaleTimeString()}
+          {d.at &&
+            (d.error ? "Last saved " : "Updated ") +
+              new Date(d.at).toLocaleTimeString()}
+          {d.missing && (
+            <button
+              onClick={() => {
+                S("Classics");
+                P(0);
+              }}
+            >
+              Explore replays
+            </button>
+          )}
+          {d.error && <button onClick={d.retry}>Retry</button>}
         </p>
       )}
       {classic && (

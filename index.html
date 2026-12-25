@@ -7,9 +7,7 @@
 
   <script>
     // Apply the saved palette before the first paint, even on a slow connection.
-    let preferred = matchMedia("(prefers-color-scheme: dark)").matches
-      ? "night"
-      : "day";
+    let preferred = "night";
     try {
       const saved = localStorage.getItem("krikbuzz.theme");
       if (saved === "day" || saved === "night") preferred = saved;
