@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from "react";
-import { probability } from "./insights";
-import data from "./archive.json";
+
+import Result, { results, ResultTile } from "./Results";
 export function useLoad(path) {
   const [state, set] = useState({});
   const [attempt, retry] = useState(0);
   useEffect(() => {
+    if (!path) return;
     let active = true;
     async function refresh() {
       try {
@@ -29,7 +30,7 @@ export function useLoad(path) {
     retry: () => retry((a) => a + 1),
   };
 }
-function Details({ id, kind }) {
+export function Details({ id, kind }) {
   const d = useLoad("/api/international/" + id + "/" + kind);
   return (
     <>
@@ -78,12 +79,11 @@ function Details({ id, kind }) {
 }
 function Room({ m, close }) {
   const [events, E] = useState([]),
-    [board, B] = useState([]),
     [chat, C] = useState([]),
     [online, O] = useState(false),
     [msg, M] = useState(""),
-    [kind, K] = useState("");
-  const replay = m.phase === "Replay";
+    [kind, K] = useState(m.phase === "Result" && m.details ? "scorecard" : "");
+
   useEffect(() => {
     let n = 0,
       done = false,
@@ -104,16 +104,12 @@ function Room({ m, close }) {
       };
       ws.onmessage = ({ data }) => {
         const e = JSON.parse(data);
-        if (e.type === "board") B(e.rows);
+
         if (e.type === "chat") C(e.rows);
         if (e.matchId === m.id && e.seq > n) {
           if (e.seq !== n + 1) return ws.close();
           n = e.seq;
-          E((old) =>
-            replay
-              ? [e, ...old.filter((x) => x.over === e.over)]
-              : [e, ...old.slice(0, 29)],
-          );
+          E((old) => [e, ...old.slice(0, 29)]);
         }
       };
     }
@@ -123,9 +119,8 @@ function Room({ m, close }) {
       clearTimeout(timer);
       ws.close();
     };
-  }, [m.id, replay]);
+  }, [m.id]);
   const e = events[0],
-    s = e?.score,
     match = e?.match || m,
     token = sessionStorage.getItem("token");
   async function post(route, body) {
@@ -160,46 +155,18 @@ function Room({ m, close }) {
       <button onClick={close}>← All matches</button>
       <section>
         <small>
-          {replay ? "HISTORICAL REPLAY" : match.phase + " · DELAYED FEED"}　·　
+          {match.phase + " · DELAYED FEED"}　·　
           {online ? "Connected" : "Connecting…"}
         </small>
         <h2>{m.name}</h2>
-        {replay ? (
-          <>
-            <strong className="score">
-              {s?.runs || 0}/{s?.wickets || 0}
-            </strong>
-            <p>
-              {m.teams[0]} chasing {m.target} · {s?.legal || 0} balls used
-            </p>
-            {s && (
-              <p>
-                {e.end
-                  ? "Replay finished"
-                  : "Estimated chase win chance · " +
-                    probability(
-                      data.weights,
-                      s.runs,
-                      s.wickets,
-                      s.legal,
-                      s.target,
-                    ).toFixed(1) +
-                    "%"}
-              </p>
-            )}
-          </>
-        ) : (
-          <>
-            <h3>{match.score}</h3>
-            <p>{match.status}</p>
-            {e && <small>Last change {new Date(e.at).toLocaleString()}</small>}
-          </>
-        )}
+        <h3>{match.score}</h3>
+        <p>{match.status}</p>
+        {e && <small>Last change {new Date(e.at).toLocaleString()}</small>}
         <small>
           {m.date} · {m.venue || m.gender}
         </small>
       </section>
-      {!replay && m.details && (
+      {m.details && (
         <>
           {["scorecard", "squad"].map((k) => (
             <button key={k} onClick={() => K(kind === k ? "" : k)}>
@@ -207,38 +174,6 @@ function Room({ m, close }) {
             </button>
           ))}
           {kind && <Details id={m.id} kind={kind} />}
-        </>
-      )}
-      {replay && (
-        <>
-          {!e?.end && (e?.over || 0) < 20 && (
-            <>
-              <h3>Predict over {(e?.over || 0) + 1}</h3>
-              {["0-5", "6-10", "11+"].map((bucket) => (
-                <button
-                  disabled={!online || !token}
-                  key={bucket}
-                  onClick={() =>
-                    post("predictions", {
-                      bucket,
-                      innings: 2,
-                      over: (e?.over || 0) + 1,
-                    })
-                  }
-                >
-                  {bucket} runs
-                </button>
-              ))}
-            </>
-          )}
-          <h3>Match leaderboard</h3>
-          {board.length
-            ? board.map((u, i) => (
-                <p key={i}>
-                  {i + 1}. {u.name} · {u.points} pts
-                </p>
-              ))
-            : "No scored entries yet."}
         </>
       )}
       <h3>Room chat</h3>
@@ -268,60 +203,54 @@ function Room({ m, close }) {
           {x.name} · {x.text}
         </p>
       ))}
-      <h3>{replay ? "Over " + (e?.over || 1) : "Score changes"}</h3>
+      <h3>Score changes</h3>
       {events.map((x) => (
         <article key={x.seq}>
-          {replay
-            ? "#" +
-              x.seq +
-              " · " +
-              x.batter +
-              " · " +
-              x.runs +
-              " runs" +
-              (x.out ? " · wicket" : "") +
-              " · " +
-              x.score.runs +
-              "/" +
-              x.score.wickets
-            : x.match.score + " · " + x.match.status}
+          {x.match.score} · {x.match.status}
         </article>
       ))}
     </>
   );
 }
 export default function Scores({ selected }) {
-  const [mode, S] = useState(
-      Number.isInteger(selected) ? "Classics" : "Current",
-    ),
+  const [mode, S] = useState(selected?.phase ? "Current" : "Results"),
     [page, P] = useState(0),
     [search, Q] = useState(""),
     [room, R] = useState(
-      selected && typeof selected === "object" ? selected : null,
+      Number.isInteger(selected) ? results[selected] : selected || null,
     ),
     [format, F] = useState("All");
   const d = useLoad(
-    "/api/international?fixtures=" +
-      Number(mode === "Fixtures") +
-      "&offset=" +
-      page * 25,
+    mode === "Results"
+      ? null
+      : "/api/international?fixtures=" +
+          Number(mode === "Fixtures") +
+          "&offset=" +
+          page * 25,
   );
-  const classic = mode === "Classics",
-    rows = (classic ? d.classics : d.rows)?.filter(
+  const classic = mode === "Results",
+    rows = (classic ? results : d.rows)?.filter(
       (m) =>
         m.name.toLowerCase().includes(search.trim().toLowerCase()) &&
         (format === "All" || m.format.startsWith(format)),
     );
-  useEffect(() => {
-    if (Number.isInteger(selected) && d.classics?.[selected])
-      R(d.classics[selected]);
-  }, [selected, Boolean(d.classics)]);
+  if (room?.cards)
+    return (
+      <Result
+        game={room}
+        close={() => {
+          R(null);
+          S("Results");
+          window.scrollTo(0, 0);
+        }}
+      />
+    );
   if (room) return <Room m={room} close={() => R(null)} />;
   return (
     <>
       <h2>International cricket</h2>
       <nav>
-        {["Current", "Fixtures", "Classics"].map((x) => (
+        {["Results", "Current", "Fixtures"].map((x) => (
           <button
             key={x}
             aria-pressed={x === mode}
@@ -339,7 +268,7 @@ export default function Scores({ selected }) {
       {!classic && (
         <p className="provider-status" role="status">
           {d.missing
-            ? "CricketData key missing. Set CRICKET_API_KEY in .env and restart. Classics are ready."
+            ? "CricketData key missing. Set CRICKET_API_KEY in .env and restart. Results are ready."
             : d.error ||
               (d.connection === "connected"
                 ? "CricketData connected · " +
@@ -352,11 +281,11 @@ export default function Scores({ selected }) {
           {d.missing && (
             <button
               onClick={() => {
-                S("Classics");
+                S("Results");
                 P(0);
               }}
             >
-              Explore replays
+              Browse results
             </button>
           )}
           {d.error && <button onClick={d.retry}>Retry</button>}
@@ -368,9 +297,7 @@ export default function Scores({ selected }) {
         </p>
       )}
       {classic && (
-        <p>
-          Recorded T20I chases · Shared replay advances while fans are watching.
-        </p>
+        <p>Completed T20 internationals · Select a result for both innings.</p>
       )}
       <input
         aria-label="Find team"
@@ -379,7 +306,7 @@ export default function Scores({ selected }) {
         onChange={(e) => Q(e.target.value)}
       />
       <nav>
-        {["All", "T20", "ODI", "TEST"].map((x) => (
+        {(classic ? [] : ["All", "T20", "ODI", "TEST"]).map((x) => (
           <button key={x} aria-pressed={format === x} onClick={() => F(x)}>
             {x}
           </button>
@@ -387,22 +314,31 @@ export default function Scores({ selected }) {
       </nav>
       {!rows && !d.error
         ? "Loading…"
-        : rows?.length === 0 && !d.missing
+        : rows?.length === 0 && (classic || !d.missing)
           ? "No matching fixtures on this page."
           : ""}
       <div className="fixtures">
-        {rows?.map((m) => (
-          <button className="fixture" key={m.id} onClick={() => R(m)}>
-            <small>
-              {m.format} · {m.phase} · {m.gender || m.date?.slice(0, 10)}
-            </small>
-            <strong>{m.name}</strong>
-            {classic
-              ? "Target " + m.target + " · " + m.date
-              : m.score || m.status}
-            <small>{m.venue || "Open match →"}</small>
-          </button>
-        ))}
+        {rows?.map((m) =>
+          classic ? (
+            <ResultTile
+              key={m.id}
+              game={m}
+              open={() => {
+                R(m);
+                window.scrollTo(0, 0);
+              }}
+            />
+          ) : (
+            <button className="fixture" key={m.id} onClick={() => R(m)}>
+              <small>
+                {m.format} · {m.phase} · {m.gender || m.date?.slice(0, 10)}
+              </small>
+              <strong>{m.name}</strong>
+              {m.score || m.status}
+              <small>{m.venue || "Open match →"}</small>
+            </button>
+          ),
+        )}
       </div>
       {!classic && !d.missing && (
         <>

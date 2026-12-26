@@ -33,3 +33,8 @@ Use Node 24. Run npm ci, npm run build and npm start from the extracted project.
 
 ## Dashboard update
 The responsive match centre includes international replay cards, an over chart, match questions and mobile navigation. The stadium and fictional player artwork are generated illustrations. Flag images come from FlagCDN. Use the International tab for CricketData when configured.
+
+## Live match centre
+The home screen reads /api/live and opens matches at #live/<id> without navigating away. ESPNcricinfo RSS supplies team totals. It has a two-minute cache and is not ball-by-ball data. Scores older than ten minutes lose the Live label. An asterisk indicates the batting side. Source coverage may vary and a missing score is not a zero. Check data rights before any public redistribution.
+
+The full Node app records up to 60 observed changes per match in live_history (embedded PGlite by default). GET /api/live/:id/history returns those changes. Changes are recorded while clients request the feed. This is not a complete archive. The private demonstration stores a browser-local history and pins. The full app can display optional scorecards and squads when a configured CricketData account supplies one matching live game for the same two teams. Set CRICKET_API_KEY server-side only. No additional database service is required.

@@ -1,3 +1,5 @@
+import { snapshotStore } from "./snapshots.js";
+import { scoreFeed } from "./feed.js";
 import { extras } from "./extras.js";
 import express from "express";
 import pg from "pg";
@@ -16,6 +18,26 @@ for (const sql of [
 ])
   await db.query(sql);
 const app = express();
+const latestScores = scoreFeed();
+const saveScores = await snapshotStore(db);
+app.get("/api/live", async (req, res) => {
+  const batch = await latestScores();
+  try {
+    await saveScores(batch);
+  } catch {
+    console.warn("Live history write failed");
+  }
+  res.set("Cache-Control", "no-store").json(batch);
+});
+app.get("/api/live/:id/history", async (req, res) => {
+  if (!/^\d{1,20}$/.test(req.params.id)) return res.sendStatus(400);
+  const rows = (
+    await db.query("SELECT changes FROM live_history WHERE match_id=$1", [
+      req.params.id,
+    ])
+  ).rows;
+  res.json({ changes: rows[0]?.changes || [] });
+});
 app.use(express.json({ limit: "8kb" }));
 extras(app);
 app.get("/api/health", (req, res) => res.json({ status: "ok" }));

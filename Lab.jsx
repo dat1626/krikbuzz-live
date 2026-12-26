@@ -1,7 +1,7 @@
 import Scores from "./Scores.jsx";
 import React, { useState, useEffect } from "react";
 import data from "./archive.json";
-import { probability, lessons, simulate } from "./insights";
+import { probability, lessons, simulate, topicFor } from "./insights";
 const batters = [...new Set(data.pairs.map((p) => p[0]))];
 function pick(list, value, set, label) {
   return (
@@ -150,47 +150,176 @@ function Chase({ what, s }) {
   );
 }
 function Tutor() {
-  const [q, Q] = useState("What is a yorker?"),
-    [result, R] = useState("");
+  const groups = {
+    "Rain & DLS": [
+      "rain delay",
+      "dls",
+      "par score",
+      "no result",
+      "reserve day",
+    ],
+    Reviews: [
+      "drs",
+      "umpire’s call",
+      "lbw",
+      "ball tracking",
+      "ultraedge",
+      "third umpire",
+    ],
+    Rules: [
+      "wide",
+      "no ball",
+      "free hit",
+      "dead ball",
+      "leg bye",
+      "byes",
+      "powerplay",
+      "super over",
+      "retired hurt",
+      "concussion substitute",
+    ],
+    Numbers: [
+      "net run rate",
+      "required rate",
+      "run rate",
+      "strike rate",
+      "economy",
+      "maiden over",
+    ],
+    Tactics: [
+      "swing",
+      "reverse swing",
+      "yorker",
+      "googly",
+      "carrom ball",
+      "slower ball",
+      "follow on",
+      "nightwatchman",
+    ],
+  };
+  const [group, G] = useState("Rain & DLS"),
+    [q, Q] = useState(""),
+    [topic, T] = useState("rain delay"),
+    [note, N] = useState("");
+  const title = (k) =>
+    ({ drs: "DRS", dls: "DLS", lbw: "LBW", ultraedge: "UltraEdge" })[k] ||
+    k.charAt(0).toUpperCase() + k.slice(1);
+  function select(k) {
+    T(k);
+    G(Object.keys(groups).find((x) => groups[x].includes(k)));
+    Q("");
+    N("");
+  }
+  const matches = Object.keys(lessons).filter(
+    (k) => k.includes(q.trim().toLowerCase()) || topicFor(q) === k,
+  );
   return (
-    <>
-      <h2>Learn cricket</h2>
-      {Object.keys(lessons).map((k) => (
-        <button key={k} onClick={() => Q("Explain " + k)}>
-          {k}
-        </button>
-      ))}
+    <div className="learn">
+      <h2>Cricket tutor</h2>
       <form
+        className="compose"
         onSubmit={async (e) => {
           e.preventDefault();
-          R("Thinking…");
+          const k = topicFor(q) || matches[0];
+          if (k) return select(k);
+          N("Checking…");
           try {
-            let a = await (
+            const d = await (
               await fetch("/api/tutor", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ question: q }),
               })
             ).json();
-            R(a.source + " · " + a.text);
+            N(d.text || "Choose a term below.");
           } catch {
-            R("Please try again.");
+            N("Choose a term below.");
           }
         }}
       >
-        <label>
-          Cricket concept
-          <input
-            required
-            maxLength={250}
-            value={q}
-            onChange={(e) => Q(e.target.value)}
-          />
-        </label>
-        <button disabled={result === "Thinking…"}>Explain</button>
+        <input
+          required
+          maxLength={250}
+          aria-label="Ask about cricket"
+          placeholder="Try “What is umpire’s call?”"
+          value={q}
+          onChange={(e) => {
+            Q(e.target.value);
+            N("");
+          }}
+        />
+        <button>Explain</button>
       </form>
-      <output>{result}</output>
-    </>
+      {note && <output>{note}</output>}
+      <nav>
+        {Object.keys(groups).map((g) => (
+          <button
+            key={g}
+            aria-pressed={group === g}
+            onClick={() => select(groups[g][0])}
+          >
+            {g}
+          </button>
+        ))}
+      </nav>
+      <div>
+        {(q.trim() ? matches : groups[group]).map((k) => (
+          <button
+            className="chip"
+            key={k}
+            aria-pressed={topic === k}
+            onClick={() => select(k)}
+          >
+            {title(k)}
+          </button>
+        ))}
+      </div>
+      <section aria-live="polite">
+        <small>
+          {group} · {groups[group].indexOf(topic) + 1} of {groups[group].length}
+        </small>
+        <h2>{title(topic)}</h2>
+        <p>{lessons[topic]}</p>
+        {group === "Rain & DLS" && (
+          <p>
+            Example · A 20-minute delay does not automatically remove 20 minutes
+            of overs. Officials check available time first.
+          </p>
+        )}
+        {group === "Reviews" && (
+          <p>
+            Example · If an LBW appeal is given not out and the only marginal
+            finding is umpire’s call on the stumps, the batter stays in.
+          </p>
+        )}
+      </section>
+      <div className="between">
+        <button
+          onClick={() =>
+            select(
+              groups[group][
+                (groups[group].indexOf(topic) + 1) % groups[group].length
+              ],
+            )
+          }
+        >
+          Next term →
+        </button>
+        <a
+          href={
+            group === "Rain & DLS"
+              ? "https://www.icc-cricket.com/about/cricket/rules-and-regulations/duckworth-lewis-stern"
+              : group === "Reviews"
+                ? "https://www.icc-cricket.com/about/cricket/rules-and-regulations/decision-review-system"
+                : "https://www.icc-cricket.com/about/cricket/rules-and-regulations/playing-conditions"
+          }
+          target="_blank"
+          rel="noreferrer"
+        >
+          ICC reference
+        </a>
+      </div>
+    </div>
   );
 }
 export default function Lab({ tab, s, selected }) {

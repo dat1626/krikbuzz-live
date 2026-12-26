@@ -1,6 +1,9 @@
+import LiveNow from "./LiveNow";
 import React, { useState, useRef } from "react";
 import {
   Activity,
+  Clock3,
+  ChevronDown,
   Sun,
   Moon,
   Radio,
@@ -22,8 +25,52 @@ import {
 import data from "./archive.json";
 import { probability } from "./insights";
 import { useLoad } from "./Scores.jsx";
+import { results, ResultTile } from "./Results";
 import Lab from "./Lab";
-const flags = import.meta.glob("./*.png", { eager: true, import: "default" });
+function localPeriod() {
+  const h = new Date().getHours();
+  return h < 5 || h >= 20
+    ? "Night"
+    : h < 12
+      ? "Morning"
+      : h < 17
+        ? "Afternoon"
+        : "Evening";
+}
+function Daylight() {
+  const [period, setPeriod] = useState(localPeriod);
+  const [choice, setChoice] = useState("Auto");
+  const active = choice === "Auto" ? period : choice;
+  React.useEffect(() => {
+    const update = () => setPeriod(localPeriod());
+    const timer = setInterval(update, 30000);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, []);
+  React.useLayoutEffect(() => {
+    document.documentElement.dataset.period = active;
+  }, [active]);
+  return (
+    <label className="daylight" title="Preview time of day">
+      <Clock3 aria-hidden="true" />
+      <span>{active}</span>
+      <ChevronDown aria-hidden="true" />
+      <select
+        aria-label="Time of day"
+        value={choice}
+        onChange={(e) => setChoice(e.target.value)}
+      >
+        <option value="Auto">Auto · local time</option>
+        {["Morning", "Afternoon", "Evening", "Night", "Off"].map((value) => (
+          <option key={value}>{value}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
 function ThemeSwitch() {
   const [night, setNight] = useState(
     () => document.documentElement.dataset.theme === "night",
@@ -53,22 +100,12 @@ function ThemeSwitch() {
   );
 }
 
-const countries = {
-  India: "in",
-  "New Zealand": "nz",
-  Australia: "au",
-  England: "gb-eng",
-  Pakistan: "pk",
-  "Sri Lanka": "lk",
-  "South Africa": "za",
-  Bangladesh: "bd",
-  Ireland: "ie",
-};
 const menu = [
-  ["Feed", "Match centre", Radio],
-  ["International", "International", Globe2],
+  ["Live", "Live", Radio],
+  ["Feed", "Demo", Activity],
+  ["International", "Matches", Globe2],
   ["What if", "Analysis", ChartNoAxesCombined],
-  ["Chat", "Fan chat", MessageCircle],
+  ["Chat", "Chat", MessageCircle],
   ["Tutor", "Tutor", BookOpen],
 ];
 function Strip({ open }) {
@@ -102,23 +139,9 @@ function Strip({ open }) {
             <span>{m.score || m.status}</span>
           </button>
         ))}
-        {[16, 6, 10, 4, 8, 19, 12].map((i) => {
-          const [date, a, b, t] = data.games[i];
-          return (
-            <button key={i} onClick={() => open(i)}>
-              <small>
-                <PlayCircle size={13} /> REPLAY　·　T20I <time>{date}</time>
-              </small>
-              <strong>
-                <img alt="" src={flags["./" + countries[a] + ".png"]} />
-                {a}
-                <em>vs</em>
-                <img alt="" src={flags["./" + countries[b] + ".png"]} />
-                {b}
-              </strong>
-            </button>
-          );
-        })}
+        {[0, 7, 3, 1, 4, 8, 10, 15].map((i) => (
+          <ResultTile key={i} game={results[i]} open={() => open(i)} />
+        ))}
       </div>
       <button
         aria-label="Next matches"
@@ -212,12 +235,33 @@ export default function Dashboard({
     l = latest.score,
     liveTab = ["Feed", "Predict", "Ranks", "Ask"].includes(tab);
   function go(t, i = null) {
+    const hash = window.location.hash;
+    if (
+      hash.startsWith("#live/") ||
+      (hash === "#tutor" && t !== "Tutor") ||
+      (hash === "#ind-sl-2026-12-24" && i !== 0)
+    ) {
+      history.replaceState(null, "", location.pathname + location.search);
+      if (hash.startsWith("#live/") && t === "Live")
+        window.dispatchEvent(new Event("hashchange"));
+    }
     select(i);
     T(t);
     M("");
     P(null);
     window.scrollTo(0, 0);
   }
+  React.useEffect(() => {
+    function openLink() {
+      const hash = window.location.hash;
+      if (hash === "#tutor") go("Tutor");
+      else if (hash.startsWith("#live/")) T("Live");
+      else if (hash === "#ind-sl-2026-12-24") go("International", 0);
+    }
+    openLink();
+    window.addEventListener("hashchange", openLink);
+    return () => window.removeEventListener("hashchange", openLink);
+  }, []);
   function submit(path, payload) {
     if (!token) return go("Account");
     H(path);
@@ -302,7 +346,7 @@ export default function Dashboard({
     <>
       <header>
         <div className="bound">
-          <button className="brand" onClick={() => go("Feed")}>
+          <button className="brand" onClick={() => go("Live")}>
             <i>
               <Activity />
             </i>
@@ -324,6 +368,7 @@ export default function Dashboard({
             ))}
           </nav>
           <div className="actions">
+            <Daylight />
             <ThemeSwitch />
             <button
               className="profile"
@@ -336,11 +381,18 @@ export default function Dashboard({
           </div>
         </div>
       </header>
-      <main className="bound">
-        {liveTab ? (
+      <main className="bound scene" key={tab}>
+        {tab === "Live" ? (
+          <LiveNow go={go} preview={preview} />
+        ) : liveTab ? (
           <>
             <Strip open={(i) => go("International", i)} />
             <section className="scoreboard" aria-label="Scoreboard">
+              <div className="light-band" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+              </div>
               <div>
                 <small>
                   <i className="badge">
@@ -388,14 +440,6 @@ export default function Dashboard({
                       !p.out &&
                       (i === s.a || i === s.b) && (
                         <article className="batter" key={i}>
-                          <i
-                            style={{
-                              backgroundPosition:
-                                (i % 2 ? "100%" : "0%") +
-                                " " +
-                                (s.innings === 1 ? "0%" : "100%"),
-                            }}
-                          />
                           <strong>
                             {p.name}
                             {i === s.a ? " *" : ""}
@@ -611,10 +655,9 @@ export default function Dashboard({
             )}
           </div>
         )}
-        {preview && (
+        {preview && tab !== "Live" && (
           <footer>
-            Private preview · Local picks and chat · Simulated and historical
-            data
+            Private preview · Demo predictions and chat stay in this tab.
           </footer>
         )}
       </main>

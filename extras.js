@@ -1,5 +1,5 @@
 import { choose } from "./ai.js";
-import { lessons } from "./insights.js";
+import { lessons, topicFor } from "./insights.js";
 const teams = new Set(
   "india|australia|new zealand|pakistan|england|west indies|south africa|sri lanka|bangladesh|afghanistan|ireland|zimbabwe|nepal|netherlands|united states of america|united states|united arab emirates".split(
     "|",
@@ -26,7 +26,7 @@ export function extras(app) {
     if (typeof q !== "string" || !q.trim() || q.length > 250)
       return res.sendStatus(400);
     const topic =
-      Object.keys(lessons).find((k) => q.toLowerCase().includes(k)) ||
+      topicFor(q) ||
       (await choose(
         "Select the cricket concept requested. For match stats or ambiguous requests return unknown.",
         q,
