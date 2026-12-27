@@ -1,0 +1,66 @@
+.kb-picks,
+.kb-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.kb-picks select {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+}
+.kb-picks label,
+.kb-form small,
+.kb-pair p {
+  font-size: 13px;
+  color: var(--muted);
+}
+.kb-bar {
+  display: flex;
+  height: 9px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--line);
+  margin-bottom: 8px;
+}
+.kb-bar i:first-child {
+  background: var(--accent);
+}
+.kb-bar i:last-child {
+  background: #9692ee;
+}
+.kb-pair {
+  margin: 18px 0;
+  overflow-wrap: anywhere;
+}
+.kb-form {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border-top: 1px solid var(--line);
+  padding: 9px 0;
+  font-size: 14px;
+}
+.kb-form b {
+  background: var(--line);
+  min-width: 30px;
+  text-align: center;
+  padding: 5px;
+  border-radius: 8px;
+}
+.kb-form b[data-result="W"] {
+  background: #bfead9;
+  color: #104731;
+}
+.kb-form b[data-result="L"] {
+  background: #ffd3cc;
+  color: #732a21;
+}
+@media (max-width: 540px) {
+  .kb-pair {
+    grid-template-columns: 1fr;
+  }
+  .kb-picks select {
+    padding: 9px 4px;
+  }
+}
