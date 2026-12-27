@@ -1,3 +1,6 @@
+import { phase, cleanName, question } from "./cricket.js";
+import { meter } from "./meter.js";
+import { choose } from "./ai.js";
 import { normalize } from "./extras.js";
 import archive from "./archive.json" with { type: "json" };
 export function listings(rows) {
@@ -5,7 +8,8 @@ export function listings(rows) {
     if (
       !m ||
       !Array.isArray(m.teams) ||
-      !m.teams.every((t) => typeof t === "string") ||
+      m.teams.length !== 2 ||
+      !m.teams.every((t) => typeof t === "string" && t.trim()) ||
       !/^[-\w]{1,80}$/.test(m.id || "")
     )
       return [];
@@ -18,25 +22,28 @@ export function listings(rows) {
           (v) => typeof v === "number" && Number.isFinite(v) && v >= 0,
         ),
     );
-    const item = normalize([{ ...m, score }])[0];
-    if (!item) return [];
+    const innings = score.map(({ inning, r, w, o }) => ({
+      inning: cleanName(inning, m.teams),
+      r,
+      w,
+      o,
+    }));
+    const item = normalize([{ ...m, score: innings }])[0];
     return [
       {
-        ...item,
+        name: m.teams.join(" vs "),
+        international: !!item,
+        status: String(m.status || ""),
+        innings,
+        score: innings
+          .map((x) => x.inning + " " + x.r + "/" + x.w + " (" + x.o + ")")
+          .join(" · "),
         id: "intl-" + m.id,
         teams: m.teams,
         format: String(m.matchType || "").toUpperCase(),
         venue: String(m.venue || ""),
         date: String(m.dateTimeGMT || m.date || ""),
-        phase: m.matchEnded
-          ? "Result"
-          : m.matchStarted
-            ? "Live"
-            : /won|abandoned|tied|no result/i.test(item.status)
-              ? "Result"
-              : /not started|scheduled/i.test(item.status)
-                ? "Upcoming"
-                : "Current",
+        phase: phase(m),
         details: m.fantasyEnabled !== false,
       },
     ];
@@ -61,7 +68,7 @@ export function detail(kind, d) {
     bowl: (i.bowling || []).map((p) => [p.bowler.name, p.o, p.m, p.r, p.w]),
   }));
 }
-export function provider(key, request = fetch) {
+export function provider(key, request = fetch, usage = null) {
   key = key?.trim();
   const cached = new Map(),
     waiting = new Map();
@@ -78,7 +85,7 @@ export function provider(key, request = fetch) {
       day = today;
       hits = 0;
     }
-    if (++hits > Number(process.env.CRICKET_DAILY_BUDGET || 90))
+    if (!usage && ++hits > Number(process.env.CRICKET_DAILY_BUDGET || 90))
       return {
         ...old,
         error: "Daily request budget reached",
@@ -87,6 +94,13 @@ export function provider(key, request = fetch) {
     let failure =
       "CricketData unavailable. Check connectivity or provider coverage.";
     const task = (async () => {
+      const reserved = usage ? await usage.reserve(endpoint) : null;
+      if (usage && !reserved)
+        return {
+          ...old,
+          rows: old?.rows || [],
+          error: "Daily request budget reached for this category.",
+        };
       try {
         const url = new URL("https://api.cricapi.com/v1/" + endpoint);
         url.search = new URLSearchParams({
@@ -115,10 +129,18 @@ export function provider(key, request = fetch) {
               "CricketData denied access. Check your key and plan coverage.";
           throw Error();
         }
-        const rows = id ? detail(endpoint, j.data) : listings(j.data);
+        const all = id ? detail(endpoint, j.data) : listings(j.data);
+        const rows = id ? all : all.filter((m) => m.international);
         const at = Date.now();
         const value = {
           rows,
+          ...(!id
+            ? {
+                all,
+                total: Number(j.info?.totalRows) || 0,
+                count: j.data.length,
+              }
+            : {}),
           at,
           until:
             at +
@@ -132,6 +154,7 @@ export function provider(key, request = fetch) {
                 : 3600) *
               1000,
         };
+        if (usage) await usage.finish(reserved, !value.error);
         cached.set(k, value);
         return value;
       } catch {
@@ -141,6 +164,7 @@ export function provider(key, request = fetch) {
           error: failure,
           until: Date.now() + 120000,
         };
+        if (usage) await usage.finish(reserved, !value.error);
         cached.set(k, value);
         return value;
       }
@@ -152,6 +176,8 @@ export function provider(key, request = fetch) {
       waiting.delete(k);
     }
   }
+  get.inspect = () =>
+    [...cached.values()].filter((x) => x.until > Date.now() && !x.error).length;
   return get;
 }
 export const classics = archive.games.map(
@@ -189,7 +215,8 @@ export function replay(g, index) {
   };
 }
 export async function international(app, q, emit, send) {
-  const get = provider(process.env.CRICKET_API_KEY),
+  const usage = await meter(q);
+  const get = provider(process.env.CRICKET_API_KEY, fetch, usage),
     known = new Map(),
     active = new Map();
   await q(
@@ -238,13 +265,16 @@ export async function international(app, q, emit, send) {
   };
   async function catalog(endpoint = "currentMatches", offset = 0) {
     const result = await get(endpoint, "", offset);
-    for (const m of result.rows)
+    for (const m of result.all || result.rows)
       await serial(m.id, async () => {
         if (endpoint === "matches" && known.has(m.id)) return;
+        if ((known.get(m.id)?.at || 0) >= result.at) return;
+        m.at = result.at;
         known.set(m.id, m);
         const prev = await latest(m.id);
         if (
           !prev ||
+          !prev.match.innings ||
           prev.match.score !== m.score ||
           prev.match.status !== m.status ||
           prev.match.phase !== m.phase
@@ -267,7 +297,11 @@ export async function international(app, q, emit, send) {
       offset,
     );
     res.json({
-      ...list,
+      rows: list.rows,
+      at: list.at,
+      until: list.until,
+      error: list.error,
+      missing: list.missing,
       connection: list.missing
         ? "missing"
         : list.error
@@ -278,11 +312,82 @@ export async function international(app, q, emit, send) {
       classics: classics.map(({ events, ...m }) => m),
     });
   });
+
+  app.get("/api/desk", async (req, res) => {
+    const first = await catalog();
+    const pages = [first];
+    if (!first.error && !first.missing) {
+      for (let offset = 25; offset < 100; offset += 25) {
+        if (first.total ? offset >= first.total : pages.at(-1).count < 25)
+          break;
+        const next = await catalog("currentMatches", offset);
+        pages.push(next);
+        if (next.error) break;
+      }
+    }
+    const rows = [
+      ...new Map(
+        pages.flatMap((p) =>
+          (p.all || []).map((m) => [
+            m.id,
+            p.error ? { ...m, phase: "Last update" } : m,
+          ]),
+        ),
+      ).values(),
+    ];
+    res.json({
+      rows,
+      at: first.at,
+      until: first.until,
+      missing: first.missing,
+      error: pages.find((p) => p.error)?.error,
+      pages: pages.length,
+    });
+  });
+  app.get("/api/desk/usage", async (req, res) =>
+    res.json({ ...(await usage.read()), cached: get.inspect() }),
+  );
+  async function ask(req, res) {
+    const m = known.get(req.params.id),
+      text = req.body?.question;
+    if (!m) return res.sendStatus(404);
+    if (typeof text !== "string" || !text.trim() || text.length > 250)
+      return res.sendStatus(400);
+    const card =
+      m.details && m.score && !/venue|status|toss/i.test(text)
+        ? await get("match_scorecard", m.id.slice(5))
+        : { rows: [] };
+    const intent = await choose(
+      "Classify only direct questions about the selected match or leaders across available innings. For unsupported requests choose unknown.",
+      { text },
+      ["bat", "bowl", "venue", "status", "boundary", "score", "unknown"],
+    );
+    res.json({
+      answer: question(text, m, card.rows, intent),
+      ai: !!intent,
+      at: card.at,
+      error: card.error,
+    });
+  }
+  app.post("/api/international/:id/ask", ask);
   app.get("/api/international/:id/:kind", async (req, res) => {
     const { id, kind } = req.params;
     if (!known.has(id) || !["scorecard", "squad"].includes(kind))
       return res.sendStatus(404);
-    res.json(await get("match_" + kind, id.slice(5)));
+    const data = await get("match_" + kind, id.slice(5));
+    res.json(
+      kind === "squad"
+        ? data
+        : {
+            ...data,
+            rows: data.rows.map((i, index) => ({
+              ...i,
+              name:
+                cleanName(i.name, known.get(id).teams) ||
+                "Innings " + (index + 1),
+            })),
+          },
+    );
   });
   const find = (id) => classics.find((g) => g.id === id) || known.get(id);
   const root = "/api/matches/:id";
@@ -330,6 +435,7 @@ export async function international(app, q, emit, send) {
   }, 60000);
   return {
     find,
+    ask,
     history,
     board,
     all: () => [...known.values(), ...classics.map(({ events, ...m }) => m)],

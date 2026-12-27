@@ -64,7 +64,7 @@ function Centre() {
     [online, O] = useState(false),
     [board, L] = useState([]),
     [chat, C] = useState([]),
-    [tab, T] = useState("Live"),
+    [tab, T] = useState(location.hash === "#demo" ? "Feed" : "Live"),
     [msg, M] = useState(""),
     [past, P] = useState(null);
   React.useEffect(() => {

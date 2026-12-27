@@ -8,9 +8,38 @@ import jwt from "jsonwebtoken";
 import { randomBytes } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
 const secret = process.env.JWT_SECRET || randomBytes(32).toString("hex");
-const db = process.env.DATABASE_URL
+export let temporary = process.env.KB_STORAGE === "memory://";
+let db = process.env.DATABASE_URL
   ? new pg.Pool({ connectionString: process.env.DATABASE_URL })
-  : new PGlite("./data");
+  : new PGlite(process.env.KB_STORAGE || "./data");
+try {
+  await db.query("SELECT 1");
+} catch (error) {
+  if (!process.env.KB_STORAGE || temporary || process.env.DATABASE_URL)
+    throw error;
+  console.warn(
+    "Local storage unavailable. Starting a temporary session. Existing files are being kept.",
+  );
+  temporary = true;
+  db = new PGlite();
+  await db.query("SELECT 1");
+}
+let stopping = false;
+async function shutdown() {
+  if (stopping) return;
+  stopping = true;
+  try {
+    if (db instanceof PGlite) await db.close();
+    else await db.end();
+    console.log("Database closed.");
+    process.exit(0);
+  } catch (e) {
+    console.error(e.message);
+    process.exit(1);
+  }
+}
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);
 for (const sql of [
   "CREATE TABLE IF NOT EXISTS users(id serial primary key,email text unique not null,name text not null,password_hash text not null,role text default 'fan' check(role in ('admin','fan')))",
   "CREATE TABLE IF NOT EXISTS matches(id text primary key,last_seq integer default 0)",

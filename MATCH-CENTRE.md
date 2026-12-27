@@ -1,0 +1,9 @@
+# Krikbuzz match centre
+
+Start Node 24 in the project root with npm.cmd run build then npm.cmd start on Windows. Set CRICKET_API_KEY in the server .env. Keep the key private. The Live tab retrieves /api/desk alongside /api/live. A matching public feed can refresh a delayed team total independently. Public-only games retain their limited coverage. Matches → Current and Fixtures also open the new centre with chat. Demo still uses its own simulator.
+
+The directory inspects up to four pages when the provider indicates more results. This includes club cricket. API usage shows requests by this database since the upgrade, by UTC day. It does not count external calls or previous builds. The default total is 90, with caps of 35 directory, 4 scorecard, 5 fixture, 1 squad requests. Scorecards and squads count as 10 credits each. Other requests count as 1. Heavy use can exhaust a category before midnight. Directory caching defaults to 20 minutes, scorecards 10 minutes, squads and fixtures one hour. Cached data can be stale. No real ball-by-ball or confirmed XI is inferred.
+
+Activity uses score snapshots collected while the server receives requests. Individual milestones require two observed player scorecards on the same browser. Following teams is also browser-local. Impact is a simple points comparison. Ask uses selected match facts, with optional OpenRouter intent classification if both OPENROUTER_API_KEY and OPENROUTER_MODEL are set. Questions then go to OpenRouter. Numbers come from the match data. No player career database is included.
+
+Head-to-head covers 10,177 international records from Cricsheet, with gaps. Source https://cricsheet.org/downloads/ under ODC-By 1.0. See CRICSHEET-LICENSE.txt. To refresh, download the Test, ODI and T20I JSON ZIPs as tests.zip, odis.zip, t20s.zip and run python build_history.py <directory> then rebuild.

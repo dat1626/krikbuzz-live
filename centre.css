@@ -1,0 +1,121 @@
+.cm-health,
+.cm-innings {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 15px;
+  margin: 12px 0;
+}
+.cm-health summary,
+.cm-innings summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.cm-health summary b {
+  color: var(--accent);
+  margin-left: 10px;
+}
+.cm nav,
+.cm-quick {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+.cm nav button {
+  border-radius: 24px;
+}
+.cm nav button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--surface);
+}
+.cm-metrics,
+.cm-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+.cm-metrics > div {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.cm-metrics strong {
+  display: block;
+  font-size: clamp(18px, 3vw, 26px);
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.cm-scroll {
+  overflow: auto;
+}
+.cm-scroll table {
+  width: 100%;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.cm-scroll td,
+.cm-scroll th {
+  padding: 10px 8px;
+  text-align: right;
+  white-space: nowrap;
+}
+.cm-scroll :is(th, td):first-child {
+  text-align: left;
+}
+.cm .best {
+  color: var(--accent);
+  font-weight: 700;
+}
+.cm-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+}
+.cm-bar progress {
+  width: 100%;
+  height: 9px;
+  accent-color: var(--accent);
+}
+.cm .panel {
+  overflow-wrap: anywhere;
+}
+.cm-pair article {
+  display: block;
+}
+.cm .panel form {
+  display: flex;
+  gap: 10px;
+}
+.cm form input {
+  flex: 1;
+}
+.visit .cm-status {
+  color: inherit;
+  line-height: 1.4;
+  text-align: left;
+  font-size: 13px;
+  padding: 6px 0;
+}
+@media (max-width: 550px) {
+  .cm nav button {
+    padding: 10px;
+    font-size: 13px;
+  }
+  .cm-pair {
+    grid-template-columns: 1fr;
+  }
+  .cm-innings {
+    padding: 9px;
+  }
+  .cm-metrics > div {
+    padding: 10px;
+  }
+  .cm-bar {
+    font-size: 13px;
+  }
+}

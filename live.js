@@ -212,6 +212,12 @@ export async function mount(app, db, secret) {
     r.json({ ok: true });
   });
   app.post(root + "/ask", async (req, r) => {
+    if (req.room.startsWith("intl-")) return intl.ask(req, r);
+    if (req.room !== "demo")
+      return r.json({
+        answer:
+          "Use Ask AI in the match centre for international match statistics.",
+      });
     const question = req.body?.question;
     if (
       typeof question !== "string" ||
@@ -229,5 +235,12 @@ export async function mount(app, db, secret) {
   });
   await serial(tick);
   setInterval(() => serial(tick), 2800);
-  server.listen(process.env.PORT || 5000, () => console.log("Ready"));
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    hub.once("error", reject);
+    server.listen(Number(process.env.PORT || 5000), process.env.KB_BIND, () => {
+      console.log("Ready");
+      resolve();
+    });
+  });
 }

@@ -1,3 +1,4 @@
+import Centre from "./Centre";
 import React, { useState, useEffect } from "react";
 
 import Result, { results, ResultTile } from "./Results";
@@ -81,8 +82,7 @@ function Room({ m, close }) {
   const [events, E] = useState([]),
     [chat, C] = useState([]),
     [online, O] = useState(false),
-    [msg, M] = useState(""),
-    [kind, K] = useState(m.phase === "Result" && m.details ? "scorecard" : "");
+    [msg, M] = useState("");
 
   useEffect(() => {
     let n = 0,
@@ -166,16 +166,7 @@ function Room({ m, close }) {
           {m.date} · {m.venue || m.gender}
         </small>
       </section>
-      {m.details && (
-        <>
-          {["scorecard", "squad"].map((k) => (
-            <button key={k} onClick={() => K(kind === k ? "" : k)}>
-              {k}
-            </button>
-          ))}
-          {kind && <Details id={m.id} kind={kind} />}
-        </>
-      )}
+      {m.id.startsWith("intl-") && <Centre key={m.id} m={match} />}
       <h3>Room chat</h3>
       {token ? (
         <form
